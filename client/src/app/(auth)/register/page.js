@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { signUp } from '@/lib/auth';
+import { Eye, EyeOff } from 'lucide-react';
+import { signUp, getSession, getRoleDashboard } from '@/lib/auth';
+import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
@@ -11,6 +13,7 @@ import { useToast } from '@/components/ui/Toast';
 export default function RegisterPage() {
   const router = useRouter();
   const { error: toastError, success: toastSuccess } = useToast();
+  const { isAuthenticated, isLoading, role: sessionRole } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,6 +21,14 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && sessionRole) {
+      router.replace(getRoleDashboard(sessionRole));
+    }
+  }, [isLoading, isAuthenticated, sessionRole, router]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -42,8 +53,8 @@ export default function RegisterPage() {
 
     try {
       const res = await signUp.email({
-        name,
-        email,
+        name: name.trim(),
+        email: email.trim(),
         password,
       });
 
@@ -55,10 +66,11 @@ export default function RegisterPage() {
         return;
       }
 
+      const session = await getSession();
+      const role = (session?.data?.user?.role || 'CLIENT').toUpperCase();
+
       toastSuccess('Account Created!', 'Welcome to ClientHub. Redirecting to your portal...');
-      setTimeout(() => {
-        router.push('/client/dashboard');
-      }, 800);
+      router.replace(getRoleDashboard(role));
     } catch (err) {
       setError(err?.message || 'An error occurred during registration.');
       toastError('Error', err?.message || 'Failed to complete sign up.');
@@ -104,33 +116,53 @@ export default function RegisterPage() {
           placeholder="jane@company.com"
         />
 
-        <Input
-          label="Password"
-          type="password"
-          autoComplete="new-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="At least 8 characters"
-        />
+        <div className="relative">
+          <Input
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="At least 8 characters"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute right-3 top-[34px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors focus:outline-none"
+          >
+            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
 
-        <Input
-          label="Confirm Password"
-          type="password"
-          autoComplete="new-password"
-          required
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder="Re-enter your password"
-        />
+        <div className="relative">
+          <Input
+            label="Confirm Password"
+            type={showConfirmPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Re-enter your password"
+          />
+          <button
+            type="button"
+            onClick={() => setShowConfirmPassword((v) => !v)}
+            aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+            className="absolute right-3 top-[34px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors focus:outline-none"
+          >
+            {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
 
-        <div className="text-xs text-gray-500 dark:text-gray-400 leading-normal">
+        <div className="text-xs text-[var(--text-secondary)] leading-normal">
           By signing up, you agree to our{' '}
-          <a href="#" className="text-[#0A84FF] hover:underline">
+          <a href="#" className="text-[#FF3C00] hover:text-[#E63500] hover:underline">
             Terms of Service
           </a>{' '}
           and{' '}
-          <a href="#" className="text-[#0A84FF] hover:underline">
+          <a href="#" className="text-[#FF3C00] hover:text-[#E63500] hover:underline">
             Privacy Policy
           </a>
           .
@@ -145,9 +177,9 @@ export default function RegisterPage() {
         </Button>
       </form>
 
-      <div className="mt-6 text-center text-xs text-gray-500 dark:text-gray-400">
+      <div className="mt-6 text-center text-xs text-[var(--text-secondary)]">
         Already have an account?{' '}
-        <Link href="/login" className="text-[#0A84FF] font-medium hover:underline">
+        <Link href="/login" className="text-[#FF3C00] hover:text-[#E63500] font-medium hover:underline">
           Sign in
         </Link>
       </div>

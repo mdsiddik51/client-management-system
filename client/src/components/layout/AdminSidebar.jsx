@@ -39,29 +39,30 @@ export function AdminSidebar({ isOpen, onClose }) {
   const handleSignOut = async () => {
     try {
       await signOut();
-      router.push('/login');
     } catch {
+      // Ignore
+    } finally {
       router.push('/login');
     }
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 select-none">
+    <div className="flex flex-col h-full bg-[var(--sidebar-background)] border-r border-[var(--border)] select-none">
       {/* Brand Header */}
-      <div className="h-16 flex items-center justify-between px-6 border-b border-gray-200/60 dark:border-gray-800">
-        <Link href="/admin/dashboard" className="flex items-center gap-2.5 font-semibold text-gray-900 dark:text-white">
-          <div className="w-8 h-8 rounded-lg bg-[#0A84FF] flex items-center justify-center text-white shadow-sm">
+      <div className="h-16 flex items-center justify-between px-6 border-b border-[var(--border-light)]">
+        <Link href="/admin/dashboard" className="flex items-center gap-2.5 font-semibold text-[var(--text-primary)]">
+          <div className="w-8 h-8 rounded-lg bg-[#FF3C00] flex items-center justify-center text-white shadow-sm">
             <Layers className="w-4 h-4" />
           </div>
           <span className="tracking-tight text-base font-bold">ClientHub</span>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-100 text-[#0A84FF] dark:bg-blue-900/40 dark:text-blue-300">
+          <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[#FFF0EA] text-[#FF3C00] dark:bg-[#FF3C00]/20 dark:text-[#FF764D]">
             Admin
           </span>
         </Link>
         {onClose && (
           <button
             onClick={onClose}
-            className="md:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800"
+            className="md:hidden p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -70,7 +71,7 @@ export function AdminSidebar({ isOpen, onClose }) {
 
       {/* Nav List */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-gray-400 dark:text-gray-500 uppercase">
+        <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
           Menu
         </p>
         {navItems.map((item) => {
@@ -83,13 +84,13 @@ export function AdminSidebar({ isOpen, onClose }) {
               href={item.href}
               onClick={onClose}
               className={cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150',
                 isActive
-                  ? 'bg-[#0A84FF] text-white shadow-sm font-semibold'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-200/60 dark:hover:bg-gray-800/60'
+                  ? 'bg-[var(--sidebar-active)] text-[var(--sidebar-active-text)] font-semibold'
+                  : 'text-[var(--sidebar-text)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
               )}
             >
-              <Icon className={cn('w-4 h-4', isActive ? 'text-white' : 'text-gray-500 dark:text-gray-400')} />
+              <Icon className={cn('w-4 h-4 transition-colors', isActive ? 'text-[#FF3C00]' : 'text-[var(--text-secondary)]')} />
               <span>{item.name}</span>
             </Link>
           );
@@ -97,12 +98,12 @@ export function AdminSidebar({ isOpen, onClose }) {
       </div>
 
       {/* User profile footer */}
-      <div className="p-3 border-t border-gray-200/60 dark:border-gray-800">
-        <div className="p-2.5 rounded-xl bg-white dark:bg-gray-800/80 border border-gray-200/70 dark:border-gray-700/60 shadow-subtle flex items-center justify-between">
+      <div className="p-3 border-t border-[var(--border-light)]">
+        <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <Avatar name={user?.name || 'Admin'} src={user?.image} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">
+              <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                 {user?.name || 'Administrator'}
               </p>
               <div className="flex items-center gap-1 mt-0.5">
@@ -115,7 +116,7 @@ export function AdminSidebar({ isOpen, onClose }) {
           <button
             onClick={handleSignOut}
             title="Sign out"
-            className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
           >
             <LogOut className="w-4 h-4" />
           </button>

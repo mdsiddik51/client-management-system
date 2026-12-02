@@ -23,8 +23,8 @@ export function Dropdown({ trigger, children, align = 'left', className }) {
       {open && (
         <div
           className={cn(
-            'absolute z-50 mt-2 min-w-[180px] bg-white dark:bg-gray-900',
-            'border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg',
+            'absolute z-50 mt-2 min-w-[180px] bg-[var(--surface)]',
+            'border border-[var(--border)] rounded-xl shadow-lg',
             'py-1 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100',
             align === 'right' ? 'right-0' : 'left-0',
             className
@@ -46,7 +46,7 @@ export function DropdownItem({ children, onClick, className, destructive }) {
         'w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors',
         destructive
           ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
-          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
+          : 'text-[var(--sidebar-text)] hover:bg-[var(--surface-secondary)]',
         className
       )}
     >
@@ -56,7 +56,7 @@ export function DropdownItem({ children, onClick, className, destructive }) {
 }
 
 export function DropdownDivider() {
-  return <div className="my-1 border-t border-gray-100 dark:border-gray-800" />;
+  return <div className="my-1 border-t border-[var(--border-light)]" />;
 }
 
 export default Dropdown;

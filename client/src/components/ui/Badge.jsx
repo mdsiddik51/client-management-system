@@ -1,27 +1,29 @@
 import { cn } from '@/lib/utils';
 
 const variants = {
-  Lead: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  Active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  Inactive: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  Todo: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  'In Progress': 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  Review: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-  Done: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  Cancelled: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-  Planning: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-  'On Hold': 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  Completed: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  Low: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  Medium: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  High: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
-  Critical: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-  ADMIN: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-  CLIENT: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+  Lead: 'bg-[#FFF0EA] text-[#FF3C00] dark:bg-[#FF3C00]/20 dark:text-[#FF764D]',
+  Active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
+  Inactive: 'bg-[#F3F3F1] text-[#767270] dark:bg-[#302C2A] dark:text-[#B5AFA9]',
+  Todo: 'bg-[#F3F3F1] text-[#767270] dark:bg-[#302C2A] dark:text-[#B5AFA9]',
+  'In Progress': 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
+  Review: 'bg-[#FFF0EA] text-[#E63500] dark:bg-[#FF3C00]/20 dark:text-[#FF764D]',
+  Done: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
+  Cancelled: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400',
+  Planning: 'bg-[#FFF0EA] text-[#E63500] dark:bg-[#FF3C00]/20 dark:text-[#FF764D]',
+  'On Hold': 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
+  Completed: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
+  Low: 'bg-[#F3F3F1] text-[#767270] dark:bg-[#302C2A] dark:text-[#B5AFA9]',
+  Medium: 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
+  High: 'bg-[#FFF0EA] text-[#FF3C00] dark:bg-[#FF3C00]/20 dark:text-[#FF764D]',
+  Critical: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400',
+  ADMIN: 'bg-[#FFF0EA] text-[#FF3C00] dark:bg-[#FF3C00]/20 dark:text-[#FF764D]',
+  EMPLOYEE: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
+  CLIENT: 'bg-[#F3F3F1] text-[#312E2E] dark:bg-[#302C2A] dark:text-[#E5E0DA]',
+  outline: 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)]',
 };
 
 export function Badge({ children, variant, className, ...props }) {
-  const colorClass = variants[variant || children] || 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400';
+  const colorClass = variants[variant || children] || 'bg-[#F3F3F1] text-[#767270] dark:bg-[#302C2A] dark:text-[#B5AFA9]';
   return (
     <span
       className={cn(

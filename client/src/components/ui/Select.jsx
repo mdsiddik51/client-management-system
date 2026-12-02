@@ -25,7 +25,7 @@ export const Select = forwardRef(function Select(
       {label && (
         <label
           htmlFor={selectId}
-          className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
+          className="block text-sm font-medium text-[var(--sidebar-text)] mb-1.5"
         >
           {label}
         </label>
@@ -35,12 +35,12 @@ export const Select = forwardRef(function Select(
           ref={ref}
           id={selectId}
           className={cn(
-            'w-full px-3.5 py-2.5 pr-10 text-sm bg-white dark:bg-gray-900 border rounded-lg appearance-none cursor-pointer',
-            'text-gray-900 dark:text-gray-100 transition-all duration-200 outline-none',
-            'focus:ring-2 focus:ring-[#0A84FF]/30 focus:border-[#0A84FF]',
+            'w-full px-3.5 py-2.5 pr-10 text-sm bg-[var(--surface)] border rounded-lg appearance-none cursor-pointer',
+            'text-[var(--text-primary)] transition-all duration-200 outline-none',
+            'focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]',
             error
-              ? 'border-red-400 dark:border-red-500 focus:ring-red-500/20 focus:border-red-500'
-              : 'border-gray-200 dark:border-gray-700',
+              ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
+              : 'border-[var(--border)]',
             className
           )}
           {...props}
@@ -58,10 +58,10 @@ export const Select = forwardRef(function Select(
               ))
             : children}
         </select>
-        <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+        <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] pointer-events-none" />
       </div>
-      {error && <p className="mt-1.5 text-xs text-red-500 dark:text-red-400">{error}</p>}
-      {helper && !error && <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{helper}</p>}
+      {error && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {helper && !error && <p className="mt-1.5 text-xs text-[var(--text-secondary)]">{helper}</p>}
     </div>
   );
 });

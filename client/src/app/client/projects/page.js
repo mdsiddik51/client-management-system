@@ -45,7 +45,7 @@ export default function ClientProjectsPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--surface)] p-4 rounded-xl border border-[var(--border)] shadow-subtle">
         <SearchInput
           placeholder="Search projects..."
           onDebouncedChange={setSearch}
@@ -110,9 +110,9 @@ export default function ClientProjectsPage() {
                       <span>Progress</span>
                       <span>{progress}%</span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[var(--surface-muted)] overflow-hidden">
                       <div
-                        className="h-full bg-[#0A84FF] rounded-full transition-all duration-500"
+                        className="h-full bg-[#FF3C00] rounded-full transition-all duration-500"
                         style={{ width: `${progress}%` }}
                       />
                     </div>

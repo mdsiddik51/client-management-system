@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { AdminSidebar } from '@/components/layout/AdminSidebar';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -9,28 +9,27 @@ import { ToastProvider } from '@/components/ui/Toast';
 
 export default function AdminLayout({ children }) {
   const router = useRouter();
-  const { user, isLoading, isAuthenticated, isAdmin } = useAuth();
+  const pathname = usePathname();
+  const { isLoading, isAuthenticated, isAdmin, isEmployee } = useAuth();
 
   useEffect(() => {
     if (!isLoading) {
       if (!isAuthenticated) {
-        router.push('/login?from=/admin/dashboard');
+        const from = pathname || '/admin/dashboard';
+        router.replace(`/login?from=${encodeURIComponent(from)}`);
       } else if (!isAdmin) {
-        router.push('/client/dashboard');
+        router.replace(isEmployee ? '/employee/dashboard' : '/client/dashboard');
       }
     }
-  }, [isLoading, isAuthenticated, isAdmin, router]);
+  }, [isLoading, isAuthenticated, isAdmin, isEmployee, pathname, router]);
 
-  if (isLoading) {
+  if (isLoading || !isAuthenticated || !isAdmin) {
     return (
-      <div className="min-h-screen bg-gray-50/50 dark:bg-gray-950 flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-[#0A84FF] border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center gap-3">
+        <div className="w-8 h-8 rounded-full border-2 border-[#FF3C00] border-t-transparent animate-spin" />
+        <p className="text-xs text-[var(--text-muted)]">Verifying administrative access...</p>
       </div>
     );
-  }
-
-  if (!isAuthenticated || !isAdmin) {
-    return null;
   }
 
   return (

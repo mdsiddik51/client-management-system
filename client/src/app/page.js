@@ -9,7 +9,7 @@ import { Footer } from '@/components/homepage/Footer';
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col selection:bg-blue-500/20">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] flex flex-col selection:bg-[#FF3C00]/20">
       <Navbar />
       <main className="flex-1">
         <Hero />

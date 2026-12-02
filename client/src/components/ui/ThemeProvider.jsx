@@ -15,8 +15,7 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     try {
       const storedTheme = localStorage.getItem('theme');
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const initialTheme = storedTheme || (prefersDark ? 'dark' : 'light');
+      const initialTheme = storedTheme || 'light';
       
       setThemeState(initialTheme);
       if (initialTheme === 'dark') {

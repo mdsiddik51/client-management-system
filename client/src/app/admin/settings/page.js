@@ -97,7 +97,7 @@ export default function AdminSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <User className="w-4 h-4 text-[#0A84FF]" />
+            <User className="w-4 h-4 text-[#FF3C00]" />
             <span>Profile Information</span>
           </CardTitle>
         </CardHeader>
@@ -130,7 +130,7 @@ export default function AdminSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-[#0A84FF]" />
+            <Lock className="w-4 h-4 text-[#FF3C00]" />
             <span>Security & Password</span>
           </CardTitle>
         </CardHeader>
@@ -172,7 +172,7 @@ export default function AdminSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            {theme === 'dark' ? <Moon className="w-4 h-4 text-purple-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
+            {theme === 'dark' ? <Moon className="w-4 h-4 text-[#FF764D]" /> : <Sun className="w-4 h-4 text-amber-500" />}
             <span>Appearance & Theme</span>
           </CardTitle>
         </CardHeader>
@@ -195,33 +195,33 @@ export default function AdminSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#0A84FF]" />
+            <Bell className="w-4 h-4 text-[#FF3C00]" />
             <span>Notification Preferences</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <label className="flex items-center justify-between cursor-pointer py-1">
             <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Email Digest</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Receive summary reports on project milestones</p>
+              <p className="text-sm font-medium text-[var(--text-primary)]">Email Digest</p>
+              <p className="text-xs text-[var(--text-secondary)]">Receive summary reports on project milestones</p>
             </div>
             <input
               type="checkbox"
               checked={emailAlerts}
               onChange={(e) => setEmailAlerts(e.target.checked)}
-              className="rounded text-[#0A84FF] focus:ring-[#0A84FF] w-4 h-4"
+              className="rounded text-[#FF3C00] focus:ring-[#FF3C00] accent-[#FF3C00] w-4 h-4"
             />
           </label>
-          <label className="flex items-center justify-between cursor-pointer py-1 border-t border-gray-100 dark:border-gray-800">
+          <label className="flex items-center justify-between cursor-pointer py-1 border-t border-[var(--border-light)]">
             <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Task Deadline Reminders</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Automated nudges 24 hours prior to due dates</p>
+              <p className="text-sm font-medium text-[var(--text-primary)]">Task Deadline Reminders</p>
+              <p className="text-xs text-[var(--text-secondary)]">Automated nudges 24 hours prior to due dates</p>
             </div>
             <input
               type="checkbox"
               checked={taskReminders}
               onChange={(e) => setTaskReminders(e.target.checked)}
-              className="rounded text-[#0A84FF] focus:ring-[#0A84FF] w-4 h-4"
+              className="rounded text-[#FF3C00] focus:ring-[#FF3C00] accent-[#FF3C00] w-4 h-4"
             />
           </label>
         </CardContent>

@@ -2,8 +2,8 @@ import { cn, getInitials } from '@/lib/utils';
 import Image from 'next/image';
 
 const colorPalette = [
-  'bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500',
-  'bg-pink-500', 'bg-teal-500', 'bg-indigo-500', 'bg-red-500',
+  'bg-[#FF3C00]', 'bg-emerald-600', 'bg-amber-600', 'bg-[#E63500]',
+  'bg-stone-700', 'bg-teal-600', 'bg-rose-600', 'bg-orange-600',
 ];
 
 function getColor(name) {

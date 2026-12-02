@@ -29,9 +29,21 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['ADMIN', 'CLIENT'],
+      enum: ['ADMIN', 'EMPLOYEE', 'CLIENT'],
       default: 'CLIENT',
       index: true,
+    },
+    phone: {
+      type: String,
+      default: '',
+    },
+    jobTitle: {
+      type: String,
+      default: '',
+    },
+    department: {
+      type: String,
+      default: '',
     },
     clientId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -40,6 +52,7 @@ const userSchema = new mongoose.Schema(
     },
   },
   {
+    collection: 'user',
     timestamps: true,
   }
 );

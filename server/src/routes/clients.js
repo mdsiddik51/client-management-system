@@ -19,12 +19,12 @@ router.use(authenticate);
 router.get('/stats', authorize('ADMIN'), getClientStats);
 
 // List & create
-router.get('/', getClients);
+router.get('/', authorize('ADMIN', 'CLIENT'), getClients);
 router.post('/', authorize('ADMIN'), createClient);
 
 // Single record
-router.get('/:id', getClient);
-router.put('/:id', updateClient);
+router.get('/:id', authorize('ADMIN', 'CLIENT'), getClient);
+router.put('/:id', authorize('ADMIN', 'CLIENT'), updateClient);
 router.delete('/:id', authorize('ADMIN'), deleteClient);
 
 export default router;

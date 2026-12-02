@@ -12,7 +12,12 @@ const authenticate = async (req, res, next) => {
     if (!session || !session.user) {
       return errorResponse(res, 'Unauthorized – please log in', 401);
     }
-    req.user = session.user;
+    req.user = {
+      ...session.user,
+      id: String(session.user.id),
+      role: String(session.user.role || 'CLIENT').toUpperCase(),
+    };
+    req.session = session.session;
     next();
   } catch (err) {
     next(err);

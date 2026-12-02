@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '@/lib/api';
 
 export function useApi(path, options = {}) {
@@ -9,26 +9,30 @@ export function useApi(path, options = {}) {
   const [loading, setLoading] = useState(immediate);
   const [error, setError] = useState(null);
 
-  const buildPath = useCallback(() => {
-    if (!params) return path;
-    const qs = new URLSearchParams(
-      Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''))
-    ).toString();
+  const serializedParams = params ? JSON.stringify(params) : '';
+
+  const requestUrl = useMemo(() => {
+    if (!path) return '';
+    if (!serializedParams) return path;
+    const parsed = JSON.parse(serializedParams);
+    const entries = Object.entries(parsed).filter(([, v]) => v !== undefined && v !== null && v !== '');
+    if (entries.length === 0) return path;
+    const qs = new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
     return qs ? `${path}?${qs}` : path;
-  }, [path, params]);
+  }, [path, serializedParams]);
 
   const fetchData = useCallback(async () => {
-    if (!path) return;
+    if (!requestUrl) return;
     setLoading(true);
     setError(null);
-    const { data: result, error: err } = await api.get(buildPath());
+    const { data: result, error: err } = await api.get(requestUrl);
     if (err) {
       setError(err);
     } else {
       setData(result);
     }
     setLoading(false);
-  }, [buildPath, path]);
+  }, [requestUrl]);
 
   useEffect(() => {
     if (immediate) {

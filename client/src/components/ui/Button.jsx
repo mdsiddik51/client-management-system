@@ -3,11 +3,11 @@
 import { cn } from '@/lib/utils';
 
 const variants = {
-  primary: 'bg-[#0A84FF] text-white hover:bg-blue-500 active:bg-blue-700 shadow-sm',
-  secondary: 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700',
-  outline: 'border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800',
-  ghost: 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800',
-  danger: 'bg-red-500 text-white hover:bg-red-600 active:bg-red-700 shadow-sm',
+  primary: 'bg-[#FF3C00] text-white hover:bg-[#E63500] active:bg-[#CC2F00] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3C00]/40',
+  secondary: 'bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3C00]/30',
+  outline: 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3C00]/30',
+  ghost: 'text-[var(--sidebar-text)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3C00]/30',
+  danger: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40',
 };
 
 const sizes = {

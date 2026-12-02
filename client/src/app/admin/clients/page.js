@@ -41,7 +41,7 @@ export default function ClientsPage() {
     notes: '',
   });
 
-  const { data: response, loading, refetch } = useApi('/api/clients', {
+  const { data: response, loading, error: loadError, refetch } = useApi('/api/clients', {
     params: {
       page,
       limit,
@@ -141,9 +141,9 @@ export default function ClientsPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search clients..."
@@ -152,7 +152,7 @@ export default function ClientsPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
           />
         </div>
 
@@ -163,7 +163,7 @@ export default function ClientsPage() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 text-sm rounded-lg bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+            className="px-3 py-2 text-sm rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--sidebar-text)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
           >
             <option value="">All Statuses</option>
             <option value="Lead">Lead</option>
@@ -174,10 +174,17 @@ export default function ClientsPage() {
       </div>
 
       {/* Clients Table */}
-      <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle overflow-hidden">
         {loading ? (
           <div className="p-6">
             <SkeletonTable rows={5} />
+          </div>
+        ) : loadError ? (
+          <div className="p-8 text-center space-y-3">
+            <p className="text-sm font-medium text-red-600 dark:text-red-400">{loadError}</p>
+            <Button size="sm" variant="outline" onClick={refetch}>
+              Retry
+            </Button>
           </div>
         ) : clients.length === 0 ? (
           <EmptyState
@@ -189,7 +196,7 @@ export default function ClientsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50/80 dark:bg-gray-800/50 border-b border-gray-200/60 dark:border-gray-800 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              <thead className="bg-[var(--surface-secondary)] border-b border-[var(--border)] text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 <tr>
                   <th className="px-6 py-3.5">Client</th>
                   <th className="px-6 py-3.5">Company</th>
@@ -198,13 +205,13 @@ export default function ClientsPage() {
                   <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+              <tbody className="divide-y divide-[var(--border-light)]">
                 {clients.map((client) => {
                   const clientName = client.fullName || client.name || 'Unnamed Client';
                   return (
                     <tr
                       key={client._id}
-                      className="hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors"
+                      className="hover:bg-[#FFF0EA]/40 dark:hover:bg-[#302C2A]/60 transition-colors"
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
@@ -216,30 +223,30 @@ export default function ClientsPage() {
                           <div>
                             <Link
                               href={`/admin/clients/${client._id}`}
-                              className="font-semibold text-gray-900 dark:text-white hover:text-[#0A84FF] transition-colors"
+                              className="font-semibold text-[var(--text-primary)] hover:text-[#FF3C00] transition-colors"
                             >
                               {clientName}
                             </Link>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                            <p className="text-xs text-[var(--text-secondary)]">
                               {client.email}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-gray-600 dark:text-gray-300">
+                      <td className="px-6 py-4 text-[var(--sidebar-text)]">
                         {client.company || '—'}
                       </td>
                       <td className="px-6 py-4">
                         <Badge variant={client.status}>{client.status}</Badge>
                       </td>
-                      <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                      <td className="px-6 py-4 text-[var(--text-secondary)]">
                         {client.industry || 'General'}
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Link href={`/admin/clients/${client._id}`}>
                             <button
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors"
                               title="View Details"
                             >
                               <Eye className="w-4 h-4" />
@@ -247,7 +254,7 @@ export default function ClientsPage() {
                           </Link>
                           <button
                             onClick={() => handleOpenEdit(client)}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-[#0A84FF] hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[#FF3C00] hover:bg-[#FFF0EA] dark:hover:bg-[#FF3C00]/15 transition-colors"
                             title="Edit"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -333,13 +340,13 @@ export default function ClientsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
               Status
             </label>
             <select
               value={formData.status}
               onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
             >
               <option value="Lead">Lead</option>
               <option value="Active">Active</option>
@@ -348,7 +355,7 @@ export default function ClientsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
               Internal Notes
             </label>
             <textarea
@@ -356,7 +363,7 @@ export default function ClientsPage() {
               value={formData.notes}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="Add onboarding notes, preferred communication channel, or special requirements..."
-              className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
             />
           </div>
 

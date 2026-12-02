@@ -4,13 +4,13 @@ import React, { useState, useEffect } from 'react';
 import {
   ShieldAlert,
   Trash2,
-  UserCheck,
-  Calendar,
-  Mail,
   Shield,
+  UserPlus,
+  Briefcase,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
@@ -31,6 +31,16 @@ export default function AdminUsersPage() {
   const [roleFilter, setRoleFilter] = useState('');
 
   // Modals
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'EMPLOYEE',
+    jobTitle: '',
+    department: '',
+    phone: '',
+  });
   const [roleModalTarget, setRoleModalTarget] = useState(null);
   const [newRole, setNewRole] = useState('CLIENT');
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -38,7 +48,7 @@ export default function AdminUsersPage() {
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data: res, error } = await api.get('/api/users');
+    const { data: res, error } = await api.get('/api/users?limit=100');
     if (error) {
       toastError('Failed to load users', error);
     } else {
@@ -50,6 +60,42 @@ export default function AdminUsersPage() {
   useEffect(() => {
     fetchUsers();
   }, []);
+
+  const handleOpenCreate = () => {
+    setCreateForm({
+      name: '',
+      email: '',
+      password: '',
+      role: 'EMPLOYEE',
+      jobTitle: '',
+      department: '',
+      phone: '',
+    });
+    setIsCreateOpen(true);
+  };
+
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    if (!createForm.name || !createForm.email || !createForm.password) {
+      toastError('Validation', 'Name, email, and password are required.');
+      return;
+    }
+    if (createForm.password.length < 8) {
+      toastError('Validation', 'Password must be at least 8 characters long.');
+      return;
+    }
+
+    setSubmitting(true);
+    const { error } = await api.post('/api/users', createForm);
+    if (error) {
+      toastError('Failed to create user', error);
+    } else {
+      success('Account Created', `${createForm.name} (${createForm.role}) has been created.`);
+      setIsCreateOpen(false);
+      fetchUsers();
+    }
+    setSubmitting(false);
+  };
 
   const handleUpdateRole = async (e) => {
     e.preventDefault();
@@ -86,41 +132,51 @@ export default function AdminUsersPage() {
   };
 
   const filteredUsers = users.filter((u) => {
+    const normalizedRole = String(u.role || 'CLIENT').toUpperCase();
     const matchesSearch =
       !search ||
       u.name?.toLowerCase().includes(search.toLowerCase()) ||
-      u.email?.toLowerCase().includes(search.toLowerCase());
-    const matchesRole = !roleFilter || u.role === roleFilter;
+      u.email?.toLowerCase().includes(search.toLowerCase()) ||
+      u.jobTitle?.toLowerCase().includes(search.toLowerCase()) ||
+      u.department?.toLowerCase().includes(search.toLowerCase());
+    const matchesRole = !roleFilter || normalizedRole === roleFilter;
     return matchesSearch && matchesRole;
   });
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-          Users & Permissions
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          Review system accounts, grant administrator privileges, or revoke access.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+            Users &amp; Permissions
+          </h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            Create employee accounts, review system users, and manage role-based access.
+          </p>
+        </div>
+        <Button onClick={handleOpenCreate} className="gap-2 shadow-sm">
+          <UserPlus className="w-4 h-4" />
+          <span>Add Employee / User</span>
+        </Button>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--surface)] p-4 rounded-xl border border-[var(--border)] shadow-subtle">
         <SearchInput
-          placeholder="Search by name or email..."
+          placeholder="Search by name, email, title, or department..."
           onDebouncedChange={setSearch}
           className="max-w-md"
         />
 
-        <div className="w-40">
+        <div className="w-full sm:w-44">
           <Select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             options={[
               { label: 'All Roles', value: '' },
               { label: 'ADMIN', value: 'ADMIN' },
+              { label: 'EMPLOYEE', value: 'EMPLOYEE' },
               { label: 'CLIENT', value: 'CLIENT' },
             ]}
           />
@@ -129,69 +185,167 @@ export default function AdminUsersPage() {
 
       {/* Table */}
       {loading ? (
-        <SkeletonTable rows={5} cols={4} />
+        <SkeletonTable rows={5} cols={5} />
       ) : filteredUsers.length === 0 ? (
         <EmptyState
           icon={ShieldAlert}
           title="No users found"
-          description="Try clearing your search query or role filter."
+          description="Try clearing your search query or role filter, or add a new employee."
+          actionLabel="Add Employee / User"
+          onAction={handleOpenCreate}
         />
       ) : (
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden shadow-sm">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden shadow-subtle">
           <Table>
             <TableHeader>
               <tr>
                 <TableHead>User</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead>Title / Department</TableHead>
                 <TableHead>Joined</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </tr>
             </TableHeader>
             <TableBody>
-              {filteredUsers.map((u) => (
-                <TableRow key={u._id || u.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar name={u.name} src={u.image} size="sm" />
-                      <div>
-                        <div className="font-semibold text-gray-900 dark:text-gray-100">{u.name}</div>
-                        <div className="text-xs text-gray-400">{u.email}</div>
+              {filteredUsers.map((u) => {
+                const roleLabel = String(u.role || 'CLIENT').toUpperCase();
+                return (
+                  <TableRow key={u._id || u.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={u.name} src={u.image} size="sm" />
+                        <div>
+                          <div className="font-semibold text-gray-900 dark:text-gray-100">{u.name}</div>
+                          <div className="text-xs text-gray-400">{u.email}</div>
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={u.role}>{u.role || 'CLIENT'}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-gray-500">{formatDate(u.createdAt)}</span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => {
-                          setRoleModalTarget(u);
-                          setNewRole(u.role || 'CLIENT');
-                        }}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#0A84FF] hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
-                        title="Change role"
-                      >
-                        <Shield className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => setDeleteTarget(u)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                        title="Delete user"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={roleLabel}>{roleLabel}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {u.jobTitle || u.department ? (
+                        <div className="text-xs">
+                          <div className="font-medium text-[var(--text-primary)]">{u.jobTitle || '—'}</div>
+                          {u.department && (
+                            <div className="text-[var(--text-muted)]">{u.department}</div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-[var(--text-muted)]">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-xs text-gray-500">{formatDate(u.createdAt)}</span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => {
+                            setRoleModalTarget(u);
+                            setNewRole(roleLabel);
+                          }}
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[#FF3C00] hover:bg-[#FFF0EA] dark:hover:bg-[#FF3C00]/15 transition-colors"
+                          title="Change role"
+                        >
+                          <Shield className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(u)}
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                          title="Delete user"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
       )}
+
+      {/* Create Employee / User Modal */}
+      <Modal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        title="Create Employee / User Account"
+      >
+        <form onSubmit={handleCreateUser} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Full Name *"
+              required
+              value={createForm.name}
+              onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+              placeholder="Alex Morgan"
+            />
+            <Input
+              label="Email Address *"
+              type="email"
+              required
+              value={createForm.email}
+              onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+              placeholder="alex@company.com"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Initial Password *"
+              type="password"
+              required
+              value={createForm.password}
+              onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+              placeholder="At least 8 characters"
+            />
+            <Select
+              label="Assigned Role *"
+              value={createForm.role}
+              onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
+              options={[
+                { label: 'EMPLOYEE — Assigned tasks & projects', value: 'EMPLOYEE' },
+                { label: 'CLIENT — Client portal access', value: 'CLIENT' },
+                { label: 'ADMIN — Full system management', value: 'ADMIN' },
+              ]}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Job Title"
+              value={createForm.jobTitle}
+              onChange={(e) => setCreateForm({ ...createForm, jobTitle: e.target.value })}
+              placeholder="Senior Developer"
+            />
+            <Input
+              label="Department"
+              value={createForm.department}
+              onChange={(e) => setCreateForm({ ...createForm, department: e.target.value })}
+              placeholder="Engineering"
+            />
+          </div>
+
+          <Input
+            label="Phone Number"
+            value={createForm.phone}
+            onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
+            placeholder="+1 (555) 000-0000"
+          />
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
+            <Button variant="outline" type="button" onClick={() => setIsCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={submitting} className="gap-1.5">
+              <Briefcase className="w-4 h-4" />
+              <span>Create Account</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Role Change Modal */}
       <Modal
@@ -212,7 +366,8 @@ export default function AdminUsersPage() {
             onChange={(e) => setNewRole(e.target.value)}
             options={[
               { label: 'ADMIN — Full system access & management', value: 'ADMIN' },
-              { label: 'CLIENT — Portal & assigned projects only', value: 'CLIENT' },
+              { label: 'EMPLOYEE — Assigned tasks & project work', value: 'EMPLOYEE' },
+              { label: 'CLIENT — Portal & commissioned projects only', value: 'CLIENT' },
             ]}
           />
 

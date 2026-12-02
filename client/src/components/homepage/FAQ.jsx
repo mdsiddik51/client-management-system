@@ -40,16 +40,16 @@ export function FAQ() {
   };
 
   return (
-    <section id="faq" className="py-20 md:py-32 bg-white dark:bg-gray-950">
+    <section id="faq" className="py-20 md:py-32 bg-[var(--background)]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[#0A84FF] mb-3">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-[#FF3C00] mb-3">
             Got Questions?
           </h2>
-          <p className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white tracking-tight">
+          <p className="text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight">
             Frequently Asked Questions
           </p>
-          <p className="mt-4 text-base text-gray-600 dark:text-gray-400">
+          <p className="mt-4 text-base text-[var(--text-secondary)]">
             Everything you need to know about getting started with ClientHub.
           </p>
         </div>
@@ -60,20 +60,20 @@ export function FAQ() {
             return (
               <div
                 key={faq.question}
-                className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/40 overflow-hidden transition-colors"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden transition-colors"
               >
                 <button
                   type="button"
                   onClick={() => toggle(idx)}
                   className="w-full px-6 py-5 flex items-center justify-between text-left focus:outline-none"
                 >
-                  <span className="text-base font-semibold text-gray-900 dark:text-white">
+                  <span className="text-base font-semibold text-[var(--text-primary)]">
                     {faq.question}
                   </span>
                   <ChevronDown
                     className={cn(
-                      'w-5 h-5 text-gray-400 transition-transform duration-200',
-                      isOpen && 'rotate-180 text-[#0A84FF]'
+                      'w-5 h-5 text-[var(--text-muted)] transition-transform duration-200',
+                      isOpen && 'rotate-180 text-[#FF3C00]'
                     )}
                   />
                 </button>
@@ -85,7 +85,7 @@ export function FAQ() {
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2 }}
                     >
-                      <div className="px-6 pb-5 pt-1 text-sm text-gray-600 dark:text-gray-400 leading-relaxed border-t border-gray-100 dark:border-gray-800">
+                      <div className="px-6 pb-5 pt-2 text-sm text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border-light)]">
                         {faq.answer}
                       </div>
                     </motion.div>

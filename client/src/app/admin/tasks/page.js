@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Plus, Search, CheckSquare, Calendar, Edit2, Trash2, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, Search, CheckSquare, Calendar, Edit2, Trash2, CheckCircle2, Clock, User } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +18,7 @@ export default function TasksPage() {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [assigneeFilter, setAssigneeFilter] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
@@ -32,10 +33,15 @@ export default function TasksPage() {
   const { data: projectsRes } = useApi('/api/projects');
   const projects = projectsRes?.data || [];
 
+  // Fetch assignable users (admin team members)
+  const { data: assignableRes, loading: loadingAssignees } = useApi('/api/users/assignable');
+  const assignableUsers = assignableRes?.data || [];
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     project: '',
+    assignedTo: '',
     priority: 'Medium',
     status: 'Todo',
     dueDate: '',
@@ -47,6 +53,7 @@ export default function TasksPage() {
       title: '',
       description: '',
       project: projects[0]?._id || '',
+      assignedTo: '',
       priority: 'Medium',
       status: 'Todo',
       dueDate: '',
@@ -60,6 +67,7 @@ export default function TasksPage() {
       title: task.title || '',
       description: task.description || '',
       project: task.project?._id || task.project || '',
+      assignedTo: task.assignedTo?._id || task.assignedTo || '',
       priority: task.priority || 'Medium',
       status: task.status || 'Todo',
       dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '',
@@ -120,9 +128,18 @@ export default function TasksPage() {
   };
 
   const filteredTasks = tasks.filter((t) => {
-    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch =
+      t.title.toLowerCase().includes(search.toLowerCase()) ||
+      (t.description || '').toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter ? t.status === statusFilter : true;
-    return matchesSearch && matchesStatus;
+    const assignedId = t.assignedTo?._id || t.assignedTo || '';
+    const matchesAssignee =
+      assigneeFilter === 'UNASSIGNED'
+        ? !assignedId
+        : assigneeFilter
+        ? String(assignedId) === String(assigneeFilter)
+        : true;
+    return matchesSearch && matchesStatus && matchesAssignee;
   });
 
   return (
@@ -143,35 +160,50 @@ export default function TasksPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search tasks..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
           />
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+          <select
+            value={assigneeFilter}
+            onChange={(e) => setAssigneeFilter(e.target.value)}
+            className="px-3 py-2 text-sm rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--sidebar-text)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
+          >
+            <option value="">All Employees</option>
+            <option value="UNASSIGNED">Unassigned</option>
+            {assignableUsers.map((u) => (
+              <option key={u._id} value={u._id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm rounded-lg bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+            className="px-3 py-2 text-sm rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--sidebar-text)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
           >
             <option value="">All Statuses</option>
             <option value="Todo">Todo</option>
             <option value="In Progress">In Progress</option>
             <option value="Review">Review</option>
             <option value="Done">Done</option>
+            <option value="Cancelled">Cancelled</option>
           </select>
         </div>
       </div>
 
       {/* Tasks Table / List */}
-      <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle overflow-hidden">
         {loading ? (
           <div className="p-6 space-y-3">
             <SkeletonCard className="h-14" />
@@ -186,21 +218,21 @@ export default function TasksPage() {
             onAction={handleOpenCreate}
           />
         ) : (
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="divide-y divide-[var(--border-light)]">
             {filteredTasks.map((task) => {
               const isDone = task.status === 'Done';
               return (
                 <div
                   key={task._id}
-                  className="p-4 flex items-center justify-between gap-4 hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors"
+                  className="p-4 flex items-center justify-between gap-4 hover:bg-[#FFF0EA]/40 dark:hover:bg-[#302C2A]/60 transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <button
                       onClick={() => handleToggleStatus(task)}
                       className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
                         isDone
-                          ? 'bg-emerald-500 border-emerald-500 text-white'
-                          : 'border-gray-300 dark:border-gray-600 hover:border-[#0A84FF]'
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'border-[var(--border)] hover:border-[#FF3C00]'
                       }`}
                     >
                       {isDone && <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -232,10 +264,15 @@ export default function TasksPage() {
                         {formatDate(task.dueDate)}
                       </span>
                     )}
+                    {/* Assignee */}
+                    <span className="hidden lg:inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                      <User className="w-3.5 h-3.5" />
+                      {task.assignedTo?.name ? task.assignedTo.name : <em>Unassigned</em>}
+                    </span>
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => handleOpenEdit(task)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#0A84FF] hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[#FF3C00] hover:bg-[#FFF0EA] dark:hover:bg-[#FF3C00]/15 transition-colors"
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
@@ -270,14 +307,14 @@ export default function TasksPage() {
           />
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
               Project *
             </label>
             <select
               required
               value={formData.project}
               onChange={(e) => setFormData({ ...formData, project: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
             >
               <option value="">Select a Project...</option>
               {projects.map((p) => (
@@ -289,7 +326,7 @@ export default function TasksPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
               Description
             </label>
             <textarea
@@ -297,8 +334,35 @@ export default function TasksPage() {
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder="Action items, criteria for done, and notes..."
-              className="w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
             />
+          </div>
+
+          {/* Assign To */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
+              Assign To
+            </label>
+            {loadingAssignees ? (
+              <div className="text-xs text-[var(--text-muted)] py-2">Loading team members…</div>
+            ) : (
+              <select
+                value={formData.assignedTo}
+                onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
+              >
+                <option value="">— Unassigned —</option>
+                {assignableUsers.length === 0 ? (
+                  <option disabled>No team members available</option>
+                ) : (
+                  assignableUsers.map((u) => (
+                    <option key={u._id} value={u._id}>
+                      {u.name}{u.jobTitle ? ` — ${u.jobTitle}` : ''} ({u.email})
+                    </option>
+                  ))
+                )}
+              </select>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">

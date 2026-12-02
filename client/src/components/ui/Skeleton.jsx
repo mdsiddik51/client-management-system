@@ -2,15 +2,15 @@ import { cn } from '@/lib/utils';
 
 export function SkeletonLine({ className }) {
   return (
-    <div className={cn('h-4 bg-gray-200 dark:bg-gray-800 rounded-full animate-pulse', className)} />
+    <div className={cn('h-4 bg-[#EAE4DD] dark:bg-[#2E2A27] rounded-full animate-pulse', className)} />
   );
 }
 
 export function SkeletonCard({ className }) {
   return (
-    <div className={cn('bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-5 space-y-3', className)}>
+    <div className={cn('bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-3', className)}>
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800 animate-pulse flex-shrink-0" />
+        <div className="w-10 h-10 rounded-full bg-[#EAE4DD] dark:bg-[#2E2A27] animate-pulse flex-shrink-0" />
         <div className="flex-1 space-y-2">
           <SkeletonLine className="w-2/3" />
           <SkeletonLine className="w-1/2 h-3" />
@@ -25,9 +25,9 @@ export function SkeletonCard({ className }) {
 
 export function SkeletonTable({ rows = 5, cols = 4 }) {
   return (
-    <div className="border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
+    <div className="border border-[var(--border)] rounded-xl overflow-hidden bg-[var(--surface)]">
       {/* Header */}
-      <div className="bg-gray-50 dark:bg-gray-900 px-4 py-3 flex gap-4">
+      <div className="bg-[var(--surface-secondary)] px-4 py-3 flex gap-4">
         {Array.from({ length: cols }).map((_, i) => (
           <SkeletonLine key={i} className="h-3 flex-1 opacity-70" />
         ))}
@@ -36,7 +36,7 @@ export function SkeletonTable({ rows = 5, cols = 4 }) {
       {Array.from({ length: rows }).map((_, row) => (
         <div
           key={row}
-          className="px-4 py-3.5 flex gap-4 border-t border-gray-100 dark:border-gray-800"
+          className="px-4 py-3.5 flex gap-4 border-t border-[var(--border-light)]"
         >
           {Array.from({ length: cols }).map((_, col) => (
             <SkeletonLine
@@ -51,7 +51,7 @@ export function SkeletonTable({ rows = 5, cols = 4 }) {
 }
 
 export function Skeleton({ className }) {
-  return <div className={cn('animate-pulse bg-gray-200 dark:bg-gray-800 rounded', className)} />;
+  return <div className={cn('animate-pulse bg-[#EAE4DD] dark:bg-[#2E2A27] rounded', className)} />;
 }
 
 export default Skeleton;

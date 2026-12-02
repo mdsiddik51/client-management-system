@@ -49,20 +49,20 @@ export function SearchInput({
 
   return (
     <div className={cn('relative flex items-center w-full max-w-xs', className)}>
-      <Search className="absolute left-3 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
+      <Search className="absolute left-3 w-4 h-4 text-[var(--text-muted)] pointer-events-none" />
       <input
         type="text"
         value={internalValue}
         onChange={handleChange}
         placeholder={placeholder}
-        className="w-full pl-9 pr-8 py-2 text-sm bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700/80 rounded-lg text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]/20 focus:border-[#0A84FF] transition-all"
+        className="w-full pl-9 pr-8 py-2 text-sm bg-[var(--surface)] border border-[var(--border)] rounded-lg text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00] transition-all"
         {...props}
       />
       {internalValue && (
         <button
           type="button"
           onClick={handleClear}
-          className="absolute right-2.5 p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full transition-colors"
+          className="absolute right-2.5 p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full transition-colors"
         >
           <X className="w-3.5 h-3.5" />
         </button>

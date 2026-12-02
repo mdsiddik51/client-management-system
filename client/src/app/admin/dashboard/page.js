@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Users2,
@@ -31,11 +31,16 @@ import { Badge } from '@/components/ui/Badge';
 import { SkeletonCard, SkeletonLine } from '@/components/ui/Skeleton';
 import { formatDate, getRelativeTime } from '@/lib/utils';
 
-const COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#FF453A', '#BF5AF2', '#64D2FF'];
+const COLORS = ['#FF3C00', '#16A34A', '#D97706', '#DC2626', '#FF764D', '#767270'];
 
 export default function AdminDashboardPage() {
+  const [mounted, setMounted] = useState(false);
   const { data: response, loading, error, refetch } = useApi('/api/analytics/dashboard');
   const stats = response?.data || {};
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   if (loading) {
     return (
@@ -162,27 +167,33 @@ export default function AdminDashboardPage() {
                 Distribution of projects across lifecycle stages
               </p>
             </div>
-            <Link href="/admin/projects" className="text-xs text-[#0A84FF] hover:underline flex items-center gap-1">
+            <Link href="/admin/projects" className="text-xs text-[#FF3C00] hover:text-[#E63500] hover:underline flex items-center gap-1">
               View all <ArrowRight className="w-3 h-3" />
             </Link>
           </CardHeader>
           <CardContent>
             <div className="h-64 w-full pt-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={projectStatusData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#888888" />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="#888888" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                      borderRadius: '8px',
-                      border: '1px solid #e5e7eb',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                    }}
-                  />
-                  <Bar dataKey="value" fill="#0A84FF" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              {mounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={projectStatusData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#767270" />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="#767270" />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: '8px',
+                        border: '1px solid #DBD4CF',
+                        boxShadow: '0 4px 12px rgba(24,24,24,0.06)',
+                      }}
+                    />
+                    <Bar dataKey="value" fill="#FF3C00" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading metrics chart...
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -197,24 +208,30 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent className="flex flex-col items-center">
             <div className="h-48 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={clientStatusData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {clientStatusData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+              {mounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={clientStatusData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={75}
+                      paddingAngle={4}
+                      dataKey="value"
+                    >
+                      {clientStatusData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading status chart...
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 mt-3">
               {clientStatusData.map((item, index) => (
@@ -238,7 +255,7 @@ export default function AdminDashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#0A84FF]" />
+              <Activity className="w-4 h-4 text-[#FF3C00]" />
               <span>Recent Activity</span>
             </CardTitle>
             <span className="text-xs text-gray-400">Latest operations</span>
@@ -287,31 +304,31 @@ export default function AdminDashboardPage() {
           <CardContent className="space-y-2.5">
             <Link
               href="/admin/clients"
-              className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--primary-soft)] border border-[var(--border-light)] transition-colors group"
             >
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Client Directory</span>
-              <ArrowRight className="w-4 h-4 text-gray-400" />
+              <span className="text-sm font-medium text-[var(--sidebar-text)] group-hover:text-[#FF3C00]">Client Directory</span>
+              <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[#FF3C00]" />
             </Link>
             <Link
               href="/admin/tasks"
-              className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--primary-soft)] border border-[var(--border-light)] transition-colors group"
             >
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Task Boards</span>
-              <ArrowRight className="w-4 h-4 text-gray-400" />
+              <span className="text-sm font-medium text-[var(--sidebar-text)] group-hover:text-[#FF3C00]">Task Boards</span>
+              <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[#FF3C00]" />
             </Link>
             <Link
               href="/admin/users"
-              className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--primary-soft)] border border-[var(--border-light)] transition-colors group"
             >
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">User Permissions</span>
-              <ArrowRight className="w-4 h-4 text-gray-400" />
+              <span className="text-sm font-medium text-[var(--sidebar-text)] group-hover:text-[#FF3C00]">User Permissions</span>
+              <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[#FF3C00]" />
             </Link>
             <Link
               href="/admin/analytics"
-              className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--primary-soft)] border border-[var(--border-light)] transition-colors group"
             >
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Detailed Analytics</span>
-              <ArrowRight className="w-4 h-4 text-gray-400" />
+              <span className="text-sm font-medium text-[var(--sidebar-text)] group-hover:text-[#FF3C00]">Detailed Analytics</span>
+              <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[#FF3C00]" />
             </Link>
           </CardContent>
         </Card>

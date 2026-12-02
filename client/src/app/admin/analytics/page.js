@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Users2,
   FolderKanban,
@@ -29,7 +29,7 @@ import { StatCard } from '@/components/ui/StatCard';
 import { Button } from '@/components/ui/Button';
 import { SkeletonCard, SkeletonLine } from '@/components/ui/Skeleton';
 
-const COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#FF453A', '#BF5AF2'];
+const COLORS = ['#FF3C00', '#16A34A', '#D97706', '#DC2626', '#FF764D'];
 
 // Mock monthly client acquisition curve
 const clientGrowthData = [
@@ -58,8 +58,13 @@ const projectDeliveryData = [
 ];
 
 export default function AdminAnalyticsPage() {
+  const [mounted, setMounted] = useState(false);
   const { data: response, loading } = useApi('/api/analytics/dashboard');
   const stats = response?.data || {};
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   if (loading) {
     return (
@@ -159,28 +164,34 @@ export default function AdminAnalyticsPage() {
         </CardHeader>
         <CardContent>
           <div className="h-72 w-full pt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={clientGrowthData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
-                <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="#888888" />
-                <YAxis tick={{ fontSize: 12 }} stroke="#888888" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    borderRadius: '8px',
-                    border: '1px solid #e5e7eb',
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="clients"
-                  stroke="#0A84FF"
-                  strokeWidth={3}
-                  dot={{ r: 4, fill: '#0A84FF' }}
-                  activeDot={{ r: 6 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            {mounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={clientGrowthData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DBD4CF" opacity={0.6} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="#767270" />
+                  <YAxis tick={{ fontSize: 12 }} stroke="#767270" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: '8px',
+                      border: '1px solid #DBD4CF',
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="clients"
+                    stroke="#FF3C00"
+                    strokeWidth={3}
+                    dot={{ r: 4, fill: '#FF3C00' }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                Loading client growth chart...
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -197,16 +208,22 @@ export default function AdminAnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="h-64 w-full pt-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={projectDeliveryData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
-                  <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="#888888" />
-                  <YAxis tick={{ fontSize: 12 }} stroke="#888888" />
-                  <Tooltip />
-                  <Bar dataKey="started" name="Started" fill="#93C5FD" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="completed" name="Completed" fill="#0A84FF" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              {mounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={projectDeliveryData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DBD4CF" opacity={0.6} />
+                    <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="#767270" />
+                    <YAxis tick={{ fontSize: 12 }} stroke="#767270" />
+                    <Tooltip />
+                    <Bar dataKey="started" name="Started" fill="#FF764D" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="completed" name="Completed" fill="#FF3C00" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading velocity chart...
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -221,24 +238,30 @@ export default function AdminAnalyticsPage() {
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center">
             <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={taskStatusData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {taskStatusData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+              {mounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={taskStatusData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={75}
+                      paddingAngle={4}
+                      dataKey="value"
+                    >
+                      {taskStatusData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading task distribution chart...
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 mt-2">
               {taskStatusData.map((item, index) => (

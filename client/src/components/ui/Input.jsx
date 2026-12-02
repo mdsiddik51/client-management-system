@@ -22,7 +22,7 @@ export const Input = forwardRef(function Input(
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
+          className="block text-sm font-medium text-[var(--sidebar-text)] mb-1.5"
         >
           {label}
         </label>
@@ -32,22 +32,22 @@ export const Input = forwardRef(function Input(
         id={inputId}
         type={type}
         className={cn(
-          'w-full px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 border rounded-lg',
-          'text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-600',
+          'w-full px-3.5 py-2.5 text-sm bg-[var(--surface)] border rounded-lg',
+          'text-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
           'transition-all duration-200 outline-none',
-          'focus:ring-2 focus:ring-[#0A84FF]/30 focus:border-[#0A84FF]',
+          'focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]',
           error
-            ? 'border-red-400 dark:border-red-500 focus:ring-red-500/20 focus:border-red-500'
-            : 'border-gray-200 dark:border-gray-700',
+            ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
+            : 'border-[var(--border)]',
           className
         )}
         {...props}
       />
       {error && (
-        <p className="mt-1.5 text-xs text-red-500 dark:text-red-400">{error}</p>
+        <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{error}</p>
       )}
       {helper && !error && (
-        <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{helper}</p>
+        <p className="mt-1.5 text-xs text-[var(--text-secondary)]">{helper}</p>
       )}
     </div>
   );

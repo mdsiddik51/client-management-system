@@ -24,12 +24,13 @@ async function request(method, path, body, isFormData = false) {
       return {
         data: null,
         error: data?.message || data?.error || `HTTP ${res.status}: ${res.statusText}`,
+        status: res.status,
       };
     }
 
-    return { data, error: null };
+    return { data, error: null, status: res.status };
   } catch (err) {
-    return { data: null, error: err.message || 'Network error' };
+    return { data: null, error: err.message || 'Network error', status: 0 };
   }
 }
 

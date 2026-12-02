@@ -15,26 +15,32 @@ const logActivity = async (type, userId, targetId, description, metadata = {}) =
 // GET /api/clients
 export const getClients = async (req, res, next) => {
   try {
-    const filter =
-      req.user.role === 'CLIENT'
-        ? {
-            $or: [
-              { userId: req.user.id },
-              ...(req.user.email ? [{ email: req.user.email.toLowerCase() }] : []),
-            ],
-          }
-        : {};
+    const role = String(req.user.role || '').toUpperCase();
+    const conditions = [];
+
+    if (role === 'CLIENT') {
+      conditions.push({
+        $or: [
+          { userId: req.user.id },
+          ...(req.user.email ? [{ email: req.user.email.toLowerCase() }] : []),
+        ],
+      });
+    }
     if (req.query.status) {
-      filter.status = req.query.status;
+      conditions.push({ status: req.query.status });
     }
     if (req.query.search) {
       const searchRegex = { $regex: req.query.search, $options: 'i' };
-      filter.$or = [
-        { fullName: searchRegex },
-        { email: searchRegex },
-        { company: searchRegex },
-      ];
+      conditions.push({
+        $or: [
+          { fullName: searchRegex },
+          { email: searchRegex },
+          { company: searchRegex },
+        ],
+      });
     }
+
+    const filter = conditions.length > 0 ? { $and: conditions } : {};
     const page = Math.max(1, parseInt(req.query.page) || 1);
     const limit = Math.min(100, parseInt(req.query.limit) || 20);
     const skip = (page - 1) * limit;
@@ -56,7 +62,7 @@ export const getClient = async (req, res, next) => {
     const client = await Client.findById(req.params.id);
     if (!client) return errorResponse(res, 'Client not found', 404);
 
-    if (req.user.role === 'CLIENT') {
+    if (String(req.user.role || '').toUpperCase() === 'CLIENT') {
       const isOwner =
         String(client.userId) === String(req.user.id) ||
         (req.user.email && client.email?.toLowerCase() === req.user.email.toLowerCase());
@@ -90,7 +96,7 @@ export const updateClient = async (req, res, next) => {
 
     let updateData = req.body;
 
-    if (req.user.role === 'CLIENT') {
+    if (String(req.user.role || '').toUpperCase() === 'CLIENT') {
       const isOwner =
         String(client.userId) === String(req.user.id) ||
         (req.user.email && client.email?.toLowerCase() === req.user.email.toLowerCase());

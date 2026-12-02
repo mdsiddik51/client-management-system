@@ -12,7 +12,7 @@ const stats = [
 
 export function Stats() {
   return (
-    <section className="py-16 border-y border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/20">
+    <section className="py-16 border-y border-[var(--border)] bg-[var(--surface-secondary)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
           {stats.map((stat, idx) => (
@@ -24,10 +24,10 @@ export function Stats() {
               transition={{ duration: 0.3, delay: idx * 0.1 }}
               className="space-y-1"
             >
-              <div className="text-3xl sm:text-4xl font-extrabold text-[#0A84FF] tracking-tight">
+              <div className="text-3xl sm:text-4xl font-extrabold text-[#FF3C00] tracking-tight">
                 {stat.value}
               </div>
-              <div className="text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400">
+              <div className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
                 {stat.label}
               </div>
             </motion.div>

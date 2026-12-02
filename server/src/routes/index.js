@@ -7,6 +7,7 @@ import userRoutes from './users.js';
 import uploadRoutes from './upload.js';
 import analyticsRoutes from './analytics.js';
 import notificationRoutes from './notifications.js';
+import employeeRoutes from './employee.js';
 
 export const setupRoutes = (app) => {
   // Health check
@@ -22,4 +23,5 @@ export const setupRoutes = (app) => {
   app.use('/api/upload', uploadRoutes);
   app.use('/api/analytics', analyticsRoutes);
   app.use('/api/notifications', notificationRoutes);
+  app.use('/api/employee', employeeRoutes);
 };

@@ -29,14 +29,14 @@ export function Pagination({ page, totalPages, onPageChange, className }) {
       <button
         onClick={() => onPageChange(page - 1)}
         disabled={page === 1}
-        className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        className="p-2 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
       >
         <ChevronLeft size={16} />
       </button>
 
       {getPages().map((p, i) =>
         p === '...' ? (
-          <span key={`ellipsis-${i}`} className="px-2 py-1 text-sm text-gray-400">
+          <span key={`ellipsis-${i}`} className="px-2 py-1 text-sm text-[var(--text-muted)]">
             ...
           </span>
         ) : (
@@ -46,8 +46,8 @@ export function Pagination({ page, totalPages, onPageChange, className }) {
             className={cn(
               'w-9 h-9 rounded-lg text-sm font-medium transition-colors',
               p === page
-                ? 'bg-[#0A84FF] text-white'
-                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                ? 'bg-[#FF3C00] text-white'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]'
             )}
           >
             {p}
@@ -58,7 +58,7 @@ export function Pagination({ page, totalPages, onPageChange, className }) {
       <button
         onClick={() => onPageChange(page + 1)}
         disabled={page === totalPages}
-        className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        className="p-2 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
       >
         <ChevronRight size={16} />
       </button>

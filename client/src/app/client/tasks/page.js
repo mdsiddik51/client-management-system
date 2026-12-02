@@ -76,7 +76,7 @@ export default function ClientTasksPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--surface)] p-4 rounded-xl border border-[var(--border)] shadow-subtle">
         <SearchInput
           placeholder="Search deliverables..."
           onDebouncedChange={setSearch}
@@ -108,12 +108,13 @@ export default function ClientTasksPage() {
           description="You currently don't have any tasks matching your filters."
         />
       ) : (
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden shadow-sm">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden shadow-subtle">
           <Table>
             <TableHeader>
               <tr>
                 <TableHead>Task</TableHead>
                 <TableHead>Project</TableHead>
+                <TableHead>Assigned To</TableHead>
                 <TableHead>Priority</TableHead>
                 <TableHead>Deadline</TableHead>
                 <TableHead>Status / Action</TableHead>
@@ -136,6 +137,11 @@ export default function ClientTasksPage() {
                     </span>
                   </TableCell>
                   <TableCell>
+                    <span className="text-sm text-gray-600 dark:text-gray-400">
+                      {t.assignedTo?.name || <em className="text-gray-400">Unassigned</em>}
+                    </span>
+                  </TableCell>
+                  <TableCell>
                     <Badge variant={t.priority}>{t.priority}</Badge>
                   </TableCell>
                   <TableCell>
@@ -150,7 +156,7 @@ export default function ClientTasksPage() {
                         value={t.status}
                         disabled={updatingId === t._id}
                         onChange={(e) => handleStatusChange(t._id, e.target.value)}
-                        className="text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]"
+                        className="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
                       >
                         <option value="Todo">Todo</option>
                         <option value="In Progress">In Progress</option>

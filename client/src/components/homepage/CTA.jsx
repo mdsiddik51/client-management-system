@@ -10,9 +10,9 @@ export function CTA() {
   return (
     <section className="py-20 md:py-28 relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-700 dark:to-indigo-800 p-8 sm:p-14 lg:p-16 text-center text-white overflow-hidden shadow-2xl">
+        <div className="relative rounded-3xl bg-gradient-to-r from-[#FF3C00] to-[#E63500] p-8 sm:p-14 lg:p-16 text-center text-white overflow-hidden shadow-apple">
           {/* Subtle background circles */}
-          <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-white/15 blur-2xl pointer-events-none" />
           <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-white/10 blur-2xl pointer-events-none" />
 
           <motion.div
@@ -25,14 +25,14 @@ export function CTA() {
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
               Ready to elevate your client experience?
             </h2>
-            <p className="mt-4 text-base sm:text-lg text-blue-100 max-w-xl mx-auto">
+            <p className="mt-4 text-base sm:text-lg text-[#FFF0EA] max-w-xl mx-auto">
               Join forward-thinking agencies and teams who manage their operations with clarity, speed, and elegance.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/register">
                 <Button
                   size="lg"
-                  className="bg-white text-blue-600 hover:bg-blue-50 font-semibold shadow-lg hover:shadow-xl"
+                  className="bg-white text-[#FF3C00] hover:bg-[#FAF6F1] font-semibold shadow-md hover:shadow-lg border-0"
                 >
                   Start Free Trial
                   <ArrowRight className="w-4 h-4 ml-1.5" />
@@ -42,7 +42,7 @@ export function CTA() {
                 <Button
                   variant="ghost"
                   size="lg"
-                  className="text-white hover:bg-white/10 border border-white/20"
+                  className="text-white hover:bg-white/15 border border-white/30"
                 >
                   Sign In to Portal
                 </Button>

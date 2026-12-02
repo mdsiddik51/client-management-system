@@ -18,14 +18,14 @@ const colors = {
   success: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200',
   error: 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200',
   warning: 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200',
-  info: 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200',
+  info: 'bg-[#FFF0EA] dark:bg-[#2B221E] border-[#FF764D]/40 dark:border-[#FF3C00]/40 text-[#181818] dark:text-[#FAF6F1]',
 };
 
 const iconColors = {
   success: 'text-emerald-500',
   error: 'text-red-500',
   warning: 'text-amber-500',
-  info: 'text-blue-500',
+  info: 'text-[#FF3C00]',
 };
 
 export function ToastProvider({ children }) {

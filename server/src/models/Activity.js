@@ -14,6 +14,7 @@ const activitySchema = new mongoose.Schema(
         'task_created',
         'task_updated',
         'task_deleted',
+        'user_created',
         'user_updated',
         'image_uploaded',
       ],

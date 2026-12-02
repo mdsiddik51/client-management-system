@@ -13,7 +13,7 @@ export function Table({ children, className }) {
 
 export function TableHeader({ children, className }) {
   return (
-    <thead className={cn('bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-800', className)}>
+    <thead className={cn('bg-[var(--surface-secondary)] border-b border-[var(--border)]', className)}>
       {children}
     </thead>
   );
@@ -23,8 +23,8 @@ export function TableHead({ children, className, sortable, sortDir, onSort }) {
   return (
     <th
       className={cn(
-        'px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap',
-        sortable && 'cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 select-none',
+        'px-4 py-3 text-left text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider whitespace-nowrap',
+        sortable && 'cursor-pointer hover:text-[var(--text-primary)] select-none',
         className
       )}
       onClick={sortable ? onSort : undefined}
@@ -32,7 +32,7 @@ export function TableHead({ children, className, sortable, sortDir, onSort }) {
       <span className="inline-flex items-center gap-1">
         {children}
         {sortable && (
-          <span className="text-gray-400">
+          <span className="text-[var(--text-muted)]">
             {sortDir === 'asc' ? (
               <ChevronUp size={12} />
             ) : sortDir === 'desc' ? (
@@ -49,7 +49,7 @@ export function TableHead({ children, className, sortable, sortDir, onSort }) {
 
 export function TableBody({ children, className }) {
   return (
-    <tbody className={cn('divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900', className)}>
+    <tbody className={cn('divide-y divide-[var(--border-light)] bg-[var(--surface)]', className)}>
       {children}
     </tbody>
   );
@@ -60,7 +60,7 @@ export function TableRow({ children, className, onClick }) {
     <tr
       className={cn(
         'transition-colors',
-        onClick ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50' : 'hover:bg-gray-50/50 dark:hover:bg-gray-800/30',
+        onClick ? 'cursor-pointer hover:bg-[#FFF0EA]/40 dark:hover:bg-[#302C2A]/60' : 'hover:bg-[var(--surface-secondary)]/70',
         className
       )}
       onClick={onClick}
@@ -73,7 +73,7 @@ export function TableRow({ children, className, onClick }) {
 export function TableCell({ children, className, ...props }) {
   return (
     <td
-      className={cn('px-4 py-3.5 text-gray-700 dark:text-gray-300 whitespace-nowrap', className)}
+      className={cn('px-4 py-3.5 text-[var(--sidebar-text)] whitespace-nowrap', className)}
       {...props}
     >
       {children}

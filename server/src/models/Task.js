@@ -1,12 +1,13 @@
 import mongoose from 'mongoose';
+import './User.js';
 
 const taskSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
     description: { type: String },
     project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
-    assignedTo: { type: mongoose.Schema.Types.Mixed },
-    assignedBy: { type: mongoose.Schema.Types.Mixed },
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     dueDate: { type: Date },
     priority: {
       type: String,

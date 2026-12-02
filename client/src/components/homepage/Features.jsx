@@ -46,17 +46,17 @@ const features = [
 
 export function Features() {
   return (
-    <section id="features" className="py-20 md:py-32 bg-gray-50/50 dark:bg-gray-900/40 relative">
+    <section id="features" className="py-20 md:py-32 bg-[var(--background)] relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-16">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[#0A84FF] mb-3">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-[#FF3C00] mb-3">
             Core Capabilities
           </h2>
-          <p className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white tracking-tight">
+          <p className="text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight">
             Everything your team needs to deliver excellence
           </p>
-          <p className="mt-4 text-base text-gray-600 dark:text-gray-400">
-            A cohesive suite of tools carefully crafted with the simplicity of macOS and the power of a modern cloud platform.
+          <p className="mt-4 text-base text-[var(--text-secondary)]">
+            A cohesive suite of tools carefully crafted with warm clarity and the power of a modern cloud platform.
           </p>
         </div>
 
@@ -70,15 +70,15 @@ export function Features() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: idx * 0.08 }}
-                className="group p-8 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 shadow-sm hover:shadow-apple transition-all duration-300"
+                className="group p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle hover:shadow-apple transition-all duration-300"
               >
-                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#0A84FF] flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 rounded-xl bg-[var(--primary-soft)] text-[#FF3C00] flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Icon className="w-6 h-6" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">
                   {feature.title}
                 </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                   {feature.description}
                 </p>
               </motion.div>

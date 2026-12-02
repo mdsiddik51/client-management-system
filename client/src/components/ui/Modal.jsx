@@ -48,18 +48,18 @@ export function Modal({ isOpen, onClose, title, children, className, size = 'md'
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              'relative z-10 w-full bg-white dark:bg-gray-900 rounded-2xl shadow-2xl',
-              'border border-gray-200 dark:border-gray-700',
+              'relative z-10 w-full bg-[var(--surface)] rounded-2xl shadow-2xl',
+              'border border-[var(--border)]',
               sizes[size],
               className
             )}
           >
             {title && (
-              <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100 dark:border-gray-800">
-                <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
+              <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[var(--border-light)]">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>
                 <button
                   onClick={onClose}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-gray-200 transition-colors"
+                  className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors"
                 >
                   <X size={16} />
                 </button>

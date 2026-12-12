@@ -53,7 +53,7 @@ export const createUser = async (req, res, next) => {
   try {
     const { name, email, password, role = 'EMPLOYEE', jobTitle = '', department = '', phone = '' } = req.body;
 
-    if (!name || !email || !password) {
+    if (!String(name || '').trim() || !String(email || '').trim() || !password) {
       return errorResponse(res, 'Name, email, and password are required', 400);
     }
     if (password.length < 8) {
@@ -248,6 +248,9 @@ export const updateProfile = async (req, res, next) => {
       if (req.body[key] !== undefined) {
         updates[key] = typeof req.body[key] === 'string' ? req.body[key].trim() : req.body[key];
       }
+    }
+    if (updates.name !== undefined && !updates.name) {
+      return errorResponse(res, 'Name cannot be empty', 400);
     }
 
     const col = getUserCollection();

@@ -171,12 +171,16 @@ export const getEmployeeTasks = async (req, res, next) => {
     const assigneeId = getAssigneeObjectId(req.user.id);
     const filter = { assignedTo: assigneeId };
 
-    if (req.query.status) filter.status = req.query.status;
-    if (req.query.priority) filter.priority = req.query.priority;
-    if (req.query.project && mongoose.Types.ObjectId.isValid(req.query.project)) {
+    if (typeof req.query.status === 'string' && req.query.status.trim()) {
+      filter.status = req.query.status.trim();
+    }
+    if (typeof req.query.priority === 'string' && req.query.priority.trim()) {
+      filter.priority = req.query.priority.trim();
+    }
+    if (typeof req.query.project === 'string' && mongoose.Types.ObjectId.isValid(req.query.project)) {
       filter.project = new mongoose.Types.ObjectId(req.query.project);
     }
-    if (req.query.search) {
+    if (typeof req.query.search === 'string' && req.query.search.trim()) {
       const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       filter.$or = [{ title: searchRegex }, { description: searchRegex }];
     }
@@ -311,10 +315,10 @@ export const getEmployeeProjects = async (req, res, next) => {
     const projectConditions = [
       { _id: { $in: Array.from(allProjectIds).map((id) => new mongoose.Types.ObjectId(id)) } },
     ];
-    if (req.query.status) {
-      projectConditions.push({ status: req.query.status });
+    if (typeof req.query.status === 'string' && req.query.status.trim()) {
+      projectConditions.push({ status: req.query.status.trim() });
     }
-    if (req.query.search) {
+    if (typeof req.query.search === 'string' && req.query.search.trim()) {
       const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       projectConditions.push({ $or: [{ title: searchRegex }, { description: searchRegex }] });
     }

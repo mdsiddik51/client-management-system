@@ -60,6 +60,9 @@ router.put('/read-all', async (req, res, next) => {
 // PUT /api/notifications/:id/read  — mark one as read
 router.put('/:id/read', async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return errorResponse(res, 'Invalid notification ID', 400);
+    }
     const notification = await Notification.findOneAndUpdate(
       { _id: req.params.id, userId: getUserIdCandidates(req.user.id) },
       { $set: { isRead: true } },

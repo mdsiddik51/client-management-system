@@ -4,6 +4,7 @@ import { renderApiLandingHtml } from '../utils/apiLandingPage.js';
 
 import clientRoutes from './clients.js';
 import projectRoutes from './projects.js';
+import projectRequestRoutes from './projectRequests.js';
 import taskRoutes from './tasks.js';
 import userRoutes from './users.js';
 import uploadRoutes from './upload.js';
@@ -46,6 +47,7 @@ export const setupRoutes = (app) => {
   // Feature routes
   app.use('/api/clients', clientRoutes);
   app.use('/api/projects', projectRoutes);
+  app.use('/api/project-requests', projectRequestRoutes);
   app.use('/api/tasks', taskRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/upload', uploadRoutes);

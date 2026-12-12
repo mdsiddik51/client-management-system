@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   FolderKanban,
@@ -9,6 +9,8 @@ import {
   Calendar,
   ArrowRight,
   Sparkles,
+  FilePlus2,
+  Plus,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useApi } from '@/hooks/useApi';
@@ -17,16 +19,30 @@ import { StatCard } from '@/components/ui/StatCard';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { SkeletonCard, SkeletonLine } from '@/components/ui/Skeleton';
+import { ProjectRequestFormModal } from '@/components/requests/ProjectRequestFormModal';
+import { ClientRequestDetailModal } from '@/components/requests/ClientRequestDetailModal';
+import { ClientRequestsList } from '@/components/requests/ClientRequestsList';
 import { formatDate } from '@/lib/utils';
 
 export default function ClientDashboardPage() {
   const { user } = useAuth();
   const { data: projData, loading: projLoading } = useApi('/api/projects');
   const { data: taskData, loading: taskLoading } = useApi('/api/tasks');
+  const {
+    data: reqData,
+    loading: reqLoading,
+    error: reqError,
+    refetch: refetchRequests,
+  } = useApi('/api/project-requests');
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingRequest, setEditingRequest] = useState(null);
+  const [selectedRequest, setSelectedRequest] = useState(null);
 
   const loading = projLoading || taskLoading;
   const projects = projData?.data || projData || [];
   const tasks = taskData?.data || taskData || [];
+  const requests = reqData?.data || [];
 
   const completedTasks = tasks.filter((t) => t.status === 'Done');
   const pendingTasks = tasks.filter((t) => t.status !== 'Done' && t.status !== 'Cancelled');
@@ -34,6 +50,16 @@ export default function ClientDashboardPage() {
     .filter((t) => t.dueDate && t.status !== 'Done')
     .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
     .slice(0, 4);
+
+  const handleOpenNewRequest = () => {
+    setEditingRequest(null);
+    setIsFormOpen(true);
+  };
+
+  const handleEditRequest = (req) => {
+    setEditingRequest(req);
+    setIsFormOpen(true);
+  };
 
   if (loading) {
     return (
@@ -54,30 +80,49 @@ export default function ClientDashboardPage() {
 
   return (
     <div className="space-y-8">
-      {/* Welcome Banner */}
+      {/* Welcome Banner with Prominent Request a Project CTA */}
       <div className="p-6 sm:p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle relative overflow-hidden">
         <div className="absolute right-0 top-0 w-64 h-64 bg-[#FFF0EA] dark:bg-[#FF3C00]/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-        <div className="relative z-10">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#FF3C00] uppercase tracking-wider mb-2">
-            <Sparkles className="w-4 h-4" />
-            <span>Client Portal</span>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#FF3C00] uppercase tracking-wider mb-2">
+              <Sparkles className="w-4 h-4" />
+              <span>Client Portal</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+              Welcome back, {user?.name || 'Partner'}!
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
+              Here is a real-time overview of your active projects, deliverables, and project requests.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
-            Welcome back, {user?.name || 'Partner'}!
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
-            Here is a real-time overview of your active projects, deliverables, and upcoming milestones.
-          </p>
+
+          <div className="flex-shrink-0">
+            <Button
+              size="lg"
+              onClick={handleOpenNewRequest}
+              className="gap-2 shadow-sm w-full md:w-auto"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Request a Project</span>
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* Quick Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Active Projects"
           value={projects.length}
           icon={FolderKanban}
           description="Commissioned deliverables"
+        />
+        <StatCard
+          title="Project Requests"
+          value={requests.length}
+          icon={FilePlus2}
+          description="Submitted proposals"
         />
         <StatCard
           title="Open Tasks"
@@ -93,6 +138,41 @@ export default function ClientDashboardPage() {
           description="Successfully completed"
         />
       </div>
+
+      {/* Dedicated My Project Requests Section */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <FilePlus2 className="w-5 h-5 text-[#FF3C00]" />
+              <span>My Project Requests</span>
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Track the review status of your proposals and respond to feedback.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/client/requests"
+              className="text-xs font-medium text-[#FF3C00] hover:text-[#E63500] hover:underline flex items-center gap-1"
+            >
+              <span>Manage all requests</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        <ClientRequestsList
+          requests={requests}
+          loading={reqLoading}
+          error={reqError}
+          onRetry={refetchRequests}
+          onRequestNew={handleOpenNewRequest}
+          onViewDetails={(req) => setSelectedRequest(req)}
+          onEdit={handleEditRequest}
+          compact
+        />
+      </section>
 
       {/* Grid: Active Projects + Recent Tasks */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -167,6 +247,32 @@ export default function ClientDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Create / Edit Request Modal */}
+      <ProjectRequestFormModal
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
+        initialRequest={editingRequest}
+        onSaved={() => {
+          refetchRequests();
+        }}
+      />
+
+      {/* Detail & Additional Info Modal */}
+      <ClientRequestDetailModal
+        isOpen={!!selectedRequest}
+        onClose={() => setSelectedRequest(null)}
+        request={selectedRequest}
+        onEdit={handleEditRequest}
+        onUpdated={(updated) => {
+          setSelectedRequest(updated);
+          refetchRequests();
+        }}
+        onDeleted={() => {
+          setSelectedRequest(null);
+          refetchRequests();
+        }}
+      />
     </div>
   );
 }

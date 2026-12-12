@@ -2,42 +2,26 @@ import mongoose from 'mongoose';
 import Project from '../models/Project.js';
 import Client from '../models/Client.js';
 import Task from '../models/Task.js';
-import Activity from '../models/Activity.js';
 import Notification from '../models/Notification.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { escapeRegex } from '../utils/regex.js';
+import {
+  OBJECT_ID_REGEX,
+  EMPLOYEE_POPULATE_FIELDS,
+  validateDateRange,
+  validateAssignedEmployee,
+  notifyUser,
+  logSystemActivity,
+} from '../utils/projectHelpers.js';
 
-const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
-const EMPLOYEE_POPULATE_FIELDS = 'name email image jobTitle department';
-
-const parseOptionalDate = (val, label) => {
-  if (val === undefined) return { provided: false, value: undefined };
-  if (val === null || val === '') return { provided: true, value: null };
-  const parsed = new Date(val);
-  if (Number.isNaN(parsed.getTime())) {
-    return { error: `Invalid ${label} date format.` };
-  }
-  return { provided: true, value: parsed };
-};
-
-const validateProjectDates = (startInput, endInput, existingProject = null) => {
-  const s = parseOptionalDate(startInput, 'start');
-  if (s.error) return { valid: false, message: s.error };
-  const e = parseOptionalDate(endInput, 'end');
-  if (e.error) return { valid: false, message: e.error };
-
-  const effectiveStart = s.provided ? s.value : existingProject?.startDate || null;
-  const effectiveEnd = e.provided ? e.value : existingProject?.endDate || null;
-
-  if (effectiveStart && effectiveEnd && new Date(effectiveEnd) < new Date(effectiveStart)) {
-    return { valid: false, message: 'Target end date cannot be earlier than start date.' };
-  }
-  return {
-    valid: true,
-    ...(s.provided ? { startDate: s.value } : {}),
-    ...(e.provided ? { endDate: e.value } : {}),
-  };
-};
+const validateProjectDates = (startInput, endInput, existingProject = null) =>
+  validateDateRange(startInput, endInput, {
+    existingStart: existingProject?.startDate || null,
+    existingEnd: existingProject?.endDate || null,
+    startLabel: 'start',
+    endLabel: 'end',
+    errorMessage: 'Target end date cannot be earlier than start date.',
+  });
 
 const attachTaskProgress = async (projects) => {
   if (!Array.isArray(projects) || projects.length === 0) return [];
@@ -75,54 +59,27 @@ const attachTaskProgress = async (projects) => {
   });
 };
 
-const logActivity = async (type, userId, targetId, description, metadata = {}) => {
-  try {
-    await Activity.create({ type, userId, targetId, targetModel: 'Project', description, metadata });
-  } catch (_) {}
-};
+const logActivity = (type, userId, targetId, description, metadata = {}) =>
+  logSystemActivity(type, userId, targetId, 'Project', description, metadata);
 
-const notifyEmployee = async (employeeId, title, message) => {
-  if (!employeeId) return;
-  try {
-    await Notification.create({
-      userId: String(employeeId),
-      title,
-      message,
-      type: 'info',
-      link: '/employee/projects',
-    });
-  } catch (_) {}
-};
-
-const validateAssignedEmployee = async (assignedEmployee) => {
-  if (assignedEmployee === undefined || assignedEmployee === null || assignedEmployee === '') {
-    return { valid: true, employeeId: null };
-  }
-  if (typeof assignedEmployee !== 'string') {
-    return { valid: false, status: 400, message: 'Invalid employee ID format.' };
-  }
-  const trimmed = assignedEmployee.trim();
-  if (!OBJECT_ID_REGEX.test(trimmed)) {
-    return { valid: false, status: 400, message: 'Invalid employee ID format.' };
-  }
-
-  const col = mongoose.connection.collection('user');
-  const user = await col.findOne({ _id: new mongoose.Types.ObjectId(trimmed) });
-  if (!user) {
-    return { valid: false, status: 404, message: 'Selected employee does not exist.' };
-  }
-  if (String(user.role || '').toUpperCase() !== 'EMPLOYEE') {
-    return {
-      valid: false,
-      status: 400,
-      message: 'Selected user is not an employee and cannot be assigned to a project.',
-    };
-  }
-  return { valid: true, employeeId: user._id, user };
-};
+const notifyEmployee = (employeeId, title, message) =>
+  notifyUser({ userId: employeeId, title, message, type: 'info', link: '/employee/projects' });
 
 const pickProjectFields = (body) => {
-  const allowed = ['title', 'description', 'client', 'startDate', 'endDate', 'priority', 'status', 'tags'];
+  const allowed = [
+    'title',
+    'description',
+    'client',
+    'startDate',
+    'endDate',
+    'priority',
+    'status',
+    'budget',
+    'category',
+    'requirements',
+    'attachments',
+    'tags',
+  ];
   const payload = {};
   for (const key of allowed) {
     if (body[key] !== undefined) {
@@ -160,15 +117,19 @@ export const getProjects = async (req, res, next) => {
           ...(taskProjectIds.length > 0 ? [{ _id: { $in: taskProjectIds } }] : []),
         ],
       });
-    } else if (req.query.client) {
-      conditions.push({ client: req.query.client });
+    } else if (typeof req.query.client === 'string' && req.query.client.trim()) {
+      const clientParam = req.query.client.trim();
+      if (!OBJECT_ID_REGEX.test(clientParam)) {
+        return errorResponse(res, 'Invalid client filter ID', 400);
+      }
+      conditions.push({ client: clientParam });
     }
 
-    if (req.query.status) {
-      conditions.push({ status: req.query.status });
+    if (typeof req.query.status === 'string' && req.query.status.trim()) {
+      conditions.push({ status: req.query.status.trim() });
     }
 
-    if (req.query.search) {
+    if (typeof req.query.search === 'string' && req.query.search.trim()) {
       const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       conditions.push({ $or: [{ title: searchRegex }, { description: searchRegex }] });
     }

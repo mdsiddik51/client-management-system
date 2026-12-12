@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Menu, Bell, User, Settings, LogOut, Check } from 'lucide-react';
@@ -16,12 +16,24 @@ export function TopBar({ onMenuClick, title }) {
   const router = useRouter();
   const { user, isAdmin, isEmployee } = useAuth();
   
-  // Fetch user notifications
+  // Fetch user notifications and refresh on focus / interval
   const { data: notificationsData, refetch: refetchNotifications } = useApi('/api/notifications', { immediate: true });
   const notifications = notificationsData?.data || [];
   const unreadCount = notificationsData?.meta?.unreadCount ?? (
     Array.isArray(notifications) ? notifications.filter((n) => !n.isRead).length : 0
   );
+
+  useEffect(() => {
+    const onFocus = () => refetchNotifications();
+    const interval = setInterval(() => {
+      refetchNotifications();
+    }, 30000);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refetchNotifications]);
 
   const handleMarkAsRead = async (n) => {
     if (!n.isRead) {

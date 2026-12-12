@@ -25,6 +25,23 @@ const projectSchema = new mongoose.Schema(
       enum: ['Planning', 'Active', 'On Hold', 'Completed', 'Cancelled'],
       default: 'Planning',
     },
+    budget: { type: Number, min: 0, default: null },
+    category: { type: String, trim: true, default: '' },
+    requirements: { type: String, trim: true, default: '' },
+    attachments: [
+      {
+        name: { type: String },
+        url: { type: String },
+        publicId: { type: String, default: '' },
+        mimeType: { type: String, default: '' },
+        size: { type: Number, default: 0 },
+      },
+    ],
+    sourceRequestId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ProjectRequest',
+      default: null,
+    },
     tags: [{ type: String }],
   },
   { timestamps: true }

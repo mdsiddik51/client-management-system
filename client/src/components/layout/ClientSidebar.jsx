@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   FolderKanban,
+  FilePlus2,
   CheckSquare,
   User,
   Settings,
@@ -21,6 +22,7 @@ import { cn } from '@/lib/utils';
 
 const navItems = [
   { name: 'My Overview', href: '/client/dashboard', icon: LayoutDashboard },
+  { name: 'Project Requests', href: '/client/requests', icon: FilePlus2 },
   { name: 'My Projects', href: '/client/projects', icon: FolderKanban },
   { name: 'My Tasks', href: '/client/tasks', icon: CheckSquare },
   { name: 'Profile', href: '/client/profile', icon: User },

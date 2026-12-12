@@ -86,19 +86,29 @@ export const getTasks = async (req, res, next) => {
         ? new mongoose.Types.ObjectId(req.user.id)
         : req.user.id;
     } else {
-      if (req.query.project) filter.project = req.query.project;
-      if (req.query.assignedTo) filter.assignedTo = req.query.assignedTo;
+      if (typeof req.query.project === 'string' && req.query.project.trim()) {
+        if (!OBJECT_ID_REGEX.test(req.query.project.trim())) {
+          return errorResponse(res, 'Invalid project filter ID', 400);
+        }
+        filter.project = req.query.project.trim();
+      }
+      if (typeof req.query.assignedTo === 'string' && req.query.assignedTo.trim()) {
+        if (!OBJECT_ID_REGEX.test(req.query.assignedTo.trim())) {
+          return errorResponse(res, 'Invalid assignee filter ID', 400);
+        }
+        filter.assignedTo = req.query.assignedTo.trim();
+      }
     }
 
-    if (req.query.status) {
-      filter.status = req.query.status;
+    if (typeof req.query.status === 'string' && req.query.status.trim()) {
+      filter.status = req.query.status.trim();
     }
 
-    if (req.query.priority) {
-      filter.priority = req.query.priority;
+    if (typeof req.query.priority === 'string' && req.query.priority.trim()) {
+      filter.priority = req.query.priority.trim();
     }
 
-    if (req.query.search) {
+    if (typeof req.query.search === 'string' && req.query.search.trim()) {
       const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       filter.$or = [{ title: searchRegex }, { description: searchRegex }];
     }
@@ -127,6 +137,9 @@ export const getTasks = async (req, res, next) => {
 // GET /api/tasks/:id
 export const getTask = async (req, res, next) => {
   try {
+    if (!OBJECT_ID_REGEX.test(String(req.params.id || ''))) {
+      return errorResponse(res, 'Invalid task ID', 400);
+    }
     const task = await Task.findById(req.params.id)
       .populate('project')
       .populate('assignedTo', 'name email image jobTitle department');
@@ -215,6 +228,9 @@ export const createTask = async (req, res, next) => {
 // PUT /api/tasks/:id
 export const updateTask = async (req, res, next) => {
   try {
+    if (!OBJECT_ID_REGEX.test(String(req.params.id || ''))) {
+      return errorResponse(res, 'Invalid task ID', 400);
+    }
     const task = await Task.findById(req.params.id);
     if (!task) return errorResponse(res, 'Task not found', 404);
 
@@ -340,6 +356,9 @@ export const updateTask = async (req, res, next) => {
 // DELETE /api/tasks/:id
 export const deleteTask = async (req, res, next) => {
   try {
+    if (!OBJECT_ID_REGEX.test(String(req.params.id || ''))) {
+      return errorResponse(res, 'Invalid task ID', 400);
+    }
     const task = await Task.findById(req.params.id);
     if (!task) return errorResponse(res, 'Task not found', 404);
 

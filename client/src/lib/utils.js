@@ -64,6 +64,12 @@ export function getStatusColor(status) {
     Medium: 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
     High: 'bg-[#FFF0EA] text-[#FF3C00] dark:bg-[#FF3C00]/20 dark:text-[#FF764D]',
     Critical: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400',
+    // Project Request statuses
+    Pending: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+    'Under Review': 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
+    Approved: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+    Rejected: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300',
+    'More Information Required': 'bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300',
   };
   return map[status] || 'bg-[#F3F3F1] text-[#767270] dark:bg-[#302C2A] dark:text-[#B5AFA9]';
 }

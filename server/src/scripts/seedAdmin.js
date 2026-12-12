@@ -1,8 +1,9 @@
 import { MongoClient } from 'mongodb';
 import { getAuth } from '../lib/betterAuth.js';
-import { config } from '../config/index.js';
+import { config, validateConfig } from '../config/index.js';
 
 async function run() {
+  validateConfig();
   const targetEmail = process.argv[2]?.trim().toLowerCase();
   const client = new MongoClient(config.mongodbUri);
   await client.connect();
@@ -15,7 +16,7 @@ async function run() {
     const user = await db.collection('user').findOne({ email: targetEmail });
     if (!user) {
       console.error(`User with email "${targetEmail}" does not exist in the database.`);
-      console.log('Please create an account first at http://localhost:3000/register, then run this command again.');
+      console.log(`Please create an account first at ${config.clientUrl}/register, then run this command again.`);
       await client.close();
       process.exit(1);
     }

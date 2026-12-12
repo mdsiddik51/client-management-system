@@ -1,8 +1,11 @@
 import mongoose from 'mongoose';
 import Activity from '../models/Activity.js';
+import Project from '../models/Project.js';
 import Task from '../models/Task.js';
 import { getAuth } from '../lib/betterAuth.js';
 import { successResponse, errorResponse } from '../utils/response.js';
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Better Auth stores users in the 'user' collection (singular)
 const getUserCollection = () => mongoose.connection.collection('user');
@@ -180,12 +183,13 @@ export const deleteUser = async (req, res, next) => {
 
     await col.deleteOne({ _id: targetUser._id });
 
-    // Clean up Better Auth sessions/accounts and unassign tasks
+    // Clean up Better Auth sessions/accounts and unassign tasks & projects
     const userIdFilter = { $in: [targetUser._id, String(targetUser._id)] };
     await Promise.all([
       mongoose.connection.collection('session').deleteMany({ userId: userIdFilter }).catch(() => {}),
       mongoose.connection.collection('account').deleteMany({ userId: userIdFilter }).catch(() => {}),
       Task.updateMany({ assignedTo: targetUser._id }, { $set: { assignedTo: null } }).catch(() => {}),
+      Project.updateMany({ assignedEmployee: targetUser._id }, { $set: { assignedEmployee: null } }).catch(() => {}),
     ]);
 
     return successResponse(res, null, 'User deleted');
@@ -194,16 +198,25 @@ export const deleteUser = async (req, res, next) => {
   }
 };
 
-// GET /api/users/assignable  (ADMIN only) — returns EMPLOYEE users eligible for task assignment
+// GET /api/users/assignable  (ADMIN only) — returns EMPLOYEE users eligible for assignment
 export const getAssignableUsers = async (req, res, next) => {
   try {
     const col = getUserCollection();
+    const filter = { role: { $regex: /^employee$/i } };
+
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    if (search) {
+      filter.name = { $regex: escapeRegex(search), $options: 'i' };
+    }
+
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+
     const users = await col
-      .find(
-        { role: { $regex: /^employee$/i } },
-        { projection: { _id: 1, name: 1, email: 1, image: 1, role: 1, jobTitle: 1, department: 1 } }
-      )
+      .find(filter, {
+        projection: { _id: 1, name: 1, email: 1, image: 1, role: 1, jobTitle: 1, department: 1 },
+      })
       .sort({ name: 1 })
+      .limit(limit)
       .toArray();
     return successResponse(res, users.map(sanitizeUser), 'Assignable employees fetched');
   } catch (err) {

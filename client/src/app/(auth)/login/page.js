@@ -14,14 +14,30 @@ const OAUTH_ERROR_MESSAGES = {
   access_denied: 'Google sign-in was cancelled. You can try again or sign in with email and password.',
   account_not_linked:
     'An account with this email already exists using email and password. Please sign in with your password.',
+  account_already_linked_to_different_user:
+    'This Google account is already linked to a different user account.',
+  email_does_not_match:
+    'The Google account email does not match your signed-in account.',
   provider_not_found:
     'Google sign-in is not configured yet. Please add Google OAuth credentials on the server or sign in with email and password.',
+  oauth_provider_not_found:
+    'Google sign-in is not configured yet. Please add Google OAuth credentials on the server or sign in with email and password.',
   email_not_found: 'Google did not provide an email address for this account.',
+  email_not_verified: 'Your Google account email address must be verified before signing in.',
   oauth_session_missing: 'Could not verify your Google sign-in session. Please try again.',
-  state_not_found: 'Your sign-in session expired. Please try again.',
-  invalid_code: 'Google authorization failed. Please try again.',
+  state_not_found: 'Your sign-in session expired or state was missing. Please try again.',
+  state_mismatch: 'Security verification failed (OAuth state mismatch). Please try signing in again.',
+  please_restart_the_process: 'Your sign-in session expired. Please restart Google sign-in.',
+  invalid_callback_request: 'Invalid OAuth callback parameters received. Please try again.',
+  no_code: 'Google did not return an authorization code. Please try again.',
+  no_callback_url: 'Missing redirect destination after sign-in. Please try again.',
+  invalid_code: 'Google authorization failed or expired. Please try again.',
   unable_to_get_user_info: 'Unable to retrieve your Google profile information. Please try again.',
   unable_to_link_account: 'Unable to link your Google account. Please try again.',
+  unable_to_create_user: 'Unable to create your account from Google profile. Please try again.',
+  signup_disabled: 'New account registration is currently disabled.',
+  service_unavailable: 'Authentication server is temporarily unavailable. Please try again shortly.',
+  internal_server_error: 'Authentication server encountered an error. Please try again.',
 };
 
 function getFriendlyAuthError(code, description) {
@@ -166,7 +182,13 @@ function LoginForm() {
       });
 
       if (res?.error) {
-        const code = res.error.code || (res.error.status === 404 ? 'provider_not_found' : '');
+        const code =
+          res.error.code ||
+          (res.error.status === 404
+            ? 'oauth_provider_not_found'
+            : res.error.status === 503
+            ? 'service_unavailable'
+            : '');
         const friendlyMsg = getFriendlyAuthError(
           code,
           res.error.message || res.error.statusText
@@ -176,8 +198,11 @@ function LoginForm() {
         setGoogleLoading(false);
       }
     } catch (err) {
+      const rawMessage = err?.message || '';
       const friendlyMsg =
-        err?.message || 'Unable to start Google authentication. Please try again.';
+        !rawMessage || /failed to fetch|networkerror|load failed/i.test(rawMessage)
+          ? 'Cannot reach the authentication server. Please verify the backend is running and try again.'
+          : rawMessage;
       setError(friendlyMsg);
       toastError('Google Sign-In Error', friendlyMsg);
       setGoogleLoading(false);

@@ -1,26 +1,23 @@
 import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import { MongoClient } from 'mongodb';
+import mongoose from 'mongoose';
 import { config } from '../config/index.js';
+import { logger } from '../utils/logger.js';
 
 let authInstance = null;
-
-const isConfiguredCredential = (value, placeholder) => {
-  const trimmed = value?.trim();
-  return Boolean(trimmed && trimmed !== placeholder);
-};
 
 export const getAuth = () => {
   if (!authInstance) {
     try {
-      const client = new MongoClient(config.mongodbUri, {
-        serverSelectionTimeoutMS: 3000,
-      });
+      const client =
+        mongoose.connection.readyState === 1
+          ? mongoose.connection.getClient()
+          : new MongoClient(config.mongodbUri, {
+              serverSelectionTimeoutMS: 10000,
+              maxPoolSize: 10,
+            });
       const db = client.db();
-
-      const hasGoogleOAuth =
-        isConfiguredCredential(config.google?.clientId, 'your_google_client_id') &&
-        isConfiguredCredential(config.google?.clientSecret, 'your_google_client_secret');
 
       authInstance = betterAuth({
         database: mongodbAdapter(db),
@@ -30,12 +27,12 @@ export const getAuth = () => {
           enabled: true,
           autoSignIn: true,
         },
-        ...(hasGoogleOAuth
+        ...(config.google.enabled
           ? {
               socialProviders: {
                 google: {
-                  clientId: config.google.clientId.trim(),
-                  clientSecret: config.google.clientSecret.trim(),
+                  clientId: config.google.clientId,
+                  clientSecret: config.google.clientSecret,
                   prompt: 'select_account',
                 },
               },
@@ -49,6 +46,15 @@ export const getAuth = () => {
         },
         onAPIError: {
           errorURL: `${config.clientUrl}/login`,
+        },
+        advanced: {
+          useSecureCookies: config.cookies.secure,
+          defaultCookieAttributes: {
+            httpOnly: true,
+            secure: config.cookies.secure,
+            sameSite: config.cookies.sameSite,
+            path: '/',
+          },
         },
         user: {
           additionalFields: {
@@ -76,10 +82,10 @@ export const getAuth = () => {
             },
           },
         },
-        trustedOrigins: Array.from(new Set([config.clientUrl, 'http://localhost:3000'].filter(Boolean))),
+        trustedOrigins: config.cors.allowedOrigins,
       });
     } catch (err) {
-      console.warn('[Better Auth Warning] Could not connect Better Auth to MongoDB:', err.message);
+      logger.warn('[Better Auth] Could not initialize Better Auth with MongoDB:', err.message);
     }
   }
   return authInstance;

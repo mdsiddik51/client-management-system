@@ -36,15 +36,19 @@ export const getEmployeeDashboard = async (req, res, next) => {
     const now = new Date();
     const col = getUserCollection();
 
-    const [tasks, unreadNotifications, recentNotifications, profileDoc] = await Promise.all([
+    const [tasks, assignedProjects, unreadNotifications, recentNotifications, profileDoc] = await Promise.all([
       Task.find({ assignedTo: assigneeId })
         .populate({
           path: 'project',
-          select: 'title status priority startDate endDate client',
+          select: 'title status priority startDate endDate client assignedEmployee',
           populate: { path: 'client', select: 'fullName company' },
         })
         .populate('assignedBy', 'name email')
         .sort({ dueDate: 1, createdAt: -1 }),
+      Project.find({ assignedEmployee: assigneeId })
+        .select('title description status priority startDate endDate client assignedEmployee')
+        .populate('client', 'fullName company')
+        .sort({ endDate: 1, createdAt: -1 }),
       Notification.countDocuments({ userId: String(req.user.id), isRead: false }),
       Notification.find({ userId: String(req.user.id) }).sort({ createdAt: -1 }).limit(5),
       col.findOne(buildUserFilter(req.user.id), { projection: { password: 0 } }),
@@ -58,8 +62,26 @@ export const getEmployeeDashboard = async (req, res, next) => {
       (t) => t.dueDate && new Date(t.dueDate) < now && t.status !== 'Done' && t.status !== 'Cancelled'
     ).length;
 
-    // Collect distinct projects from assigned tasks
+    // Collect distinct projects from direct project assignment and assigned tasks
     const projectMap = new Map();
+    for (const p of assignedProjects) {
+      const pid = String(p._id);
+      projectMap.set(pid, {
+        _id: p._id,
+        title: p.title,
+        description: p.description,
+        status: p.status,
+        priority: p.priority,
+        startDate: p.startDate,
+        endDate: p.endDate,
+        client: p.client || null,
+        isDirectAssignment: true,
+        assignedTasksCount: 0,
+        completedTasksCount: 0,
+        progress: 0,
+      });
+    }
+
     for (const t of tasks) {
       if (t.project && t.project._id) {
         const pid = String(t.project._id);
@@ -67,11 +89,14 @@ export const getEmployeeDashboard = async (req, res, next) => {
           projectMap.set(pid, {
             _id: t.project._id,
             title: t.project.title,
+            description: t.project.description,
             status: t.project.status,
             priority: t.project.priority,
             startDate: t.project.startDate,
             endDate: t.project.endDate,
             client: t.project.client || null,
+            isDirectAssignment:
+              t.project.assignedEmployee && String(t.project.assignedEmployee) === String(req.user.id),
             assignedTasksCount: 0,
             completedTasksCount: 0,
             progress: 0,
@@ -84,6 +109,30 @@ export const getEmployeeDashboard = async (req, res, next) => {
           entry.assignedTasksCount > 0
             ? Math.round((entry.completedTasksCount / entry.assignedTasksCount) * 100)
             : 0;
+      }
+    }
+
+    // For directly assigned projects without employee-specific tasks, include project-level task progress if tasks exist
+    if (assignedProjects.length > 0) {
+      const directIds = assignedProjects.map((p) => p._id);
+      const projectTasks = await Task.find({ project: { $in: directIds } })
+        .select('project status')
+        .lean();
+      const directStats = new Map();
+      for (const pt of projectTasks) {
+        const pid = String(pt.project);
+        if (!directStats.has(pid)) directStats.set(pid, { total: 0, done: 0 });
+        const s = directStats.get(pid);
+        s.total += 1;
+        if (pt.status === 'Done') s.done += 1;
+      }
+      for (const [pid, s] of directStats.entries()) {
+        const entry = projectMap.get(pid);
+        if (entry && entry.assignedTasksCount === 0 && s.total > 0) {
+          entry.assignedTasksCount = s.total;
+          entry.completedTasksCount = s.done;
+          entry.progress = Math.round((s.done / s.total) * 100);
+        }
       }
     }
 
@@ -240,18 +289,57 @@ export const updateEmployeeTaskStatus = async (req, res, next) => {
 export const getEmployeeProjects = async (req, res, next) => {
   try {
     const assigneeId = getAssigneeObjectId(req.user.id);
-    const tasks = await Task.find({ assignedTo: assigneeId })
-      .select('title status priority dueDate project')
-      .sort({ dueDate: 1, createdAt: -1 })
-      .lean();
+    const [assignedProjects, myTasks] = await Promise.all([
+      Project.find({ assignedEmployee: assigneeId }).select('_id').lean(),
+      Task.find({ assignedTo: assigneeId })
+        .select('title status priority dueDate project assignedTo')
+        .sort({ dueDate: 1, createdAt: -1 })
+        .lean(),
+    ]);
 
-    if (tasks.length === 0) {
+    const directlyAssignedIds = new Set(assignedProjects.map((p) => String(p._id)));
+    const allProjectIds = new Set(directlyAssignedIds);
+    for (const t of myTasks) {
+      if (t.project) allProjectIds.add(String(t.project));
+    }
+
+    if (allProjectIds.size === 0) {
       return successResponse(res, [], 'No projects assigned');
     }
 
+    const projectConditions = [
+      { _id: { $in: Array.from(allProjectIds).map((id) => new mongoose.Types.ObjectId(id)) } },
+    ];
+    if (req.query.status) {
+      projectConditions.push({ status: req.query.status });
+    }
+    if (req.query.search) {
+      const searchRegex = { $regex: req.query.search, $options: 'i' };
+      projectConditions.push({ $or: [{ title: searchRegex }, { description: searchRegex }] });
+    }
+
+    const projects = await Project.find({ $and: projectConditions })
+      .select('title description client assignedEmployee startDate endDate priority status tags createdAt updatedAt')
+      .populate('client', 'fullName company')
+      .populate('assignedEmployee', 'name email image jobTitle department')
+      .sort({ endDate: 1, createdAt: -1 })
+      .lean();
+
+    // For directly assigned projects, include all tasks associated with those projects
+    const directProjectTasks =
+      directlyAssignedIds.size > 0
+        ? await Task.find({
+            project: { $in: Array.from(directlyAssignedIds).map((id) => new mongoose.Types.ObjectId(id)) },
+          })
+            .select('title status priority dueDate project assignedTo')
+            .populate('assignedTo', 'name email')
+            .sort({ dueDate: 1, createdAt: -1 })
+            .lean()
+        : [];
+
     const statsByProject = new Map();
-    for (const t of tasks) {
-      if (!t.project) continue;
+    const accumulateTask = (t) => {
+      if (!t.project) return;
       const pid = String(t.project);
       if (!statsByProject.has(pid)) {
         statsByProject.set(pid, {
@@ -268,20 +356,16 @@ export const getEmployeeProjects = async (req, res, next) => {
       else if (t.status === 'In Progress') s.inProgress += 1;
       else if (t.status === 'Todo' || t.status === 'Review') s.pending += 1;
       s.tasks.push(t);
-    }
+    };
 
-    const projectFilter = { _id: { $in: Array.from(statsByProject.keys()) } };
-    if (req.query.status) projectFilter.status = req.query.status;
-    if (req.query.search) {
-      const searchRegex = { $regex: req.query.search, $options: 'i' };
-      projectFilter.$or = [{ title: searchRegex }, { description: searchRegex }];
+    for (const t of directProjectTasks) {
+      accumulateTask(t);
     }
-
-    const projects = await Project.find(projectFilter)
-      .select('title description client startDate endDate priority status tags createdAt updatedAt')
-      .populate('client', 'fullName company')
-      .sort({ endDate: 1, createdAt: -1 })
-      .lean();
+    for (const t of myTasks) {
+      if (!directlyAssignedIds.has(String(t.project))) {
+        accumulateTask(t);
+      }
+    }
 
     const enriched = projects.map((p) => {
       const stats = statsByProject.get(String(p._id)) || {
@@ -294,6 +378,7 @@ export const getEmployeeProjects = async (req, res, next) => {
       const taskProgress = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
       return {
         ...p,
+        isDirectAssignment: directlyAssignedIds.has(String(p._id)),
         myTaskCount: stats.total,
         myCompletedTaskCount: stats.done,
         myInProgressTaskCount: stats.inProgress,
@@ -316,32 +401,43 @@ export const getEmployeeProject = async (req, res, next) => {
       return errorResponse(res, 'Invalid project ID', 400);
     }
 
-    const assigneeId = getAssigneeObjectId(req.user.id);
-    const myTasks = await Task.find({ project: req.params.id, assignedTo: assigneeId })
-      .select('title description status priority dueDate createdAt updatedAt')
-      .sort({ dueDate: 1, createdAt: -1 })
-      .lean();
-
-    if (myTasks.length === 0) {
-      return errorResponse(res, 'Forbidden – you have no tasks assigned on this project', 403);
-    }
-
     const project = await Project.findById(req.params.id)
-      .select('title description client startDate endDate priority status tags createdAt updatedAt')
+      .select('title description client assignedEmployee startDate endDate priority status tags createdAt updatedAt')
       .populate('client', 'fullName company')
+      .populate('assignedEmployee', 'name email image jobTitle department')
       .lean();
 
     if (!project) return errorResponse(res, 'Project not found', 404);
 
-    const doneCount = myTasks.filter((t) => t.status === 'Done').length;
-    const progress = myTasks.length > 0 ? Math.round((doneCount / myTasks.length) * 100) : 0;
+    const assigneeId = getAssigneeObjectId(req.user.id);
+    const isProjectAssignee =
+      project.assignedEmployee &&
+      String(project.assignedEmployee._id || project.assignedEmployee) === String(req.user.id);
+
+    const taskFilter = isProjectAssignee
+      ? { project: req.params.id }
+      : { project: req.params.id, assignedTo: assigneeId };
+
+    const projectTasks = await Task.find(taskFilter)
+      .select('title description status priority dueDate assignedTo createdAt updatedAt')
+      .populate('assignedTo', 'name email')
+      .sort({ dueDate: 1, createdAt: -1 })
+      .lean();
+
+    if (!isProjectAssignee && projectTasks.length === 0) {
+      return errorResponse(res, 'Forbidden – you are not assigned to this project', 403);
+    }
+
+    const doneCount = projectTasks.filter((t) => t.status === 'Done').length;
+    const progress = projectTasks.length > 0 ? Math.round((doneCount / projectTasks.length) * 100) : 0;
 
     return successResponse(res, {
       ...project,
-      myTaskCount: myTasks.length,
+      isDirectAssignment: Boolean(isProjectAssignee),
+      myTaskCount: projectTasks.length,
       myCompletedTaskCount: doneCount,
       myTaskProgress: progress,
-      myTasks,
+      myTasks: projectTasks,
     });
   } catch (err) {
     next(err);

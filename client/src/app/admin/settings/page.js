@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
   Lock,
@@ -19,13 +19,18 @@ import { useTheme } from '@/components/ui/ThemeProvider';
 import { useToast } from '@/components/ui/Toast';
 
 export default function AdminSettingsPage() {
-  const { user } = useAuth();
+  const { user, refetchSession } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { success, error: toastError } = useToast();
 
   const [name, setName] = useState(user?.name || 'Administrator');
   const [email, setEmail] = useState(user?.email || 'admin@example.com');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (user?.name) setName(user.name);
+    if (user?.email) setEmail(user.email);
+  }, [user]);
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -39,11 +44,16 @@ export default function AdminSettingsPage() {
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
+    if (!name.trim()) {
+      toastError('Validation', 'Full name cannot be empty.');
+      return;
+    }
     setSavingProfile(true);
-    const { error } = await api.patch('/api/users/profile', { name });
+    const { error } = await api.patch('/api/users/profile', { name: name.trim() });
     if (error) {
       toastError('Update Failed', error);
     } else {
+      await refetchSession?.();
       success('Profile Saved', 'Your profile details have been updated.');
     }
     setSavingProfile(false);

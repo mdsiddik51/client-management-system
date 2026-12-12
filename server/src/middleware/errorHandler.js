@@ -1,9 +1,19 @@
+import { config } from '../config/index.js';
 import { logger } from '../utils/logger.js';
 import { errorResponse } from '../utils/response.js';
 
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
-  logger.error(err.message, { stack: err.stack, path: req.path });
+  logger.error(err.message, {
+    path: req.path,
+    method: req.method,
+    ...(config.isProduction ? {} : { stack: err.stack }),
+  });
+
+  // Malformed JSON request body
+  if (err.type === 'entity.parse.failed') {
+    return errorResponse(res, 'Malformed JSON request body', 400);
+  }
 
   // Mongoose CastError (invalid ObjectId, etc.)
   if (err.name === 'CastError') {
@@ -27,14 +37,14 @@ const errorHandler = (err, req, res, next) => {
     return errorResponse(res, `Upload error: ${err.message}`, 400);
   }
 
-  // File filter errors
-  if (err.message === 'Only image files are allowed') {
-    return errorResponse(res, err.message, 400);
-  }
-
-  // Generic
+  // Explicit status or generic fallback
   const statusCode = err.statusCode || err.status || 500;
-  return errorResponse(res, err.message || 'Internal server error', statusCode);
+  const message =
+    statusCode >= 500 && config.isProduction
+      ? 'Internal server error'
+      : err.message || 'Internal server error';
+
+  return errorResponse(res, message, statusCode);
 };
 
 export default errorHandler;

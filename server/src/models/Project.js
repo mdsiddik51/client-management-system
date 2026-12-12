@@ -1,10 +1,17 @@
 import mongoose from 'mongoose';
+import './User.js';
 
 const projectSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
     description: { type: String },
     client: { type: mongoose.Schema.Types.ObjectId, ref: 'Client', required: true },
+    assignedEmployee: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
     assignedAdmin: { type: mongoose.Schema.Types.Mixed },
     startDate: { type: Date },
     endDate: { type: Date },

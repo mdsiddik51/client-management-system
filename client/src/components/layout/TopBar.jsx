@@ -44,7 +44,7 @@ export function TopBar({ onMenuClick, title }) {
     } catch {
       // Ignore
     } finally {
-      router.push('/login');
+      router.replace('/login');
     }
   };
 

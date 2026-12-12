@@ -285,7 +285,7 @@ export default function EmployeeDashboardPage() {
                 <span>My Projects</span>
               </CardTitle>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Projects linked to your tasks
+                Projects assigned to you or linked to your tasks
               </p>
             </div>
             <Link
@@ -300,14 +300,15 @@ export default function EmployeeDashboardPage() {
               <EmptyState
                 icon={FolderKanban}
                 title="No active projects"
-                description="Projects associated with your assigned tasks will appear here."
+                description="Projects assigned to you by an administrator will appear here."
               />
             ) : (
               <div className="space-y-3">
                 {projects.slice(0, 4).map((p) => (
-                  <div
+                  <Link
                     key={p._id}
-                    className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)] space-y-2.5"
+                    href={`/employee/projects?projectId=${p._id}`}
+                    className="block p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)] hover:border-[#FF3C00]/40 transition-all space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -333,7 +334,7 @@ export default function EmployeeDashboardPage() {
                         {formatDate(p.endDate)}
                       </span>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}

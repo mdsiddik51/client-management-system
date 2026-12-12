@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="ch-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5521" />
+      <stop offset="55%" stop-color="#FF3C00" />
+      <stop offset="100%" stop-color="#D92E00" />
+    </linearGradient>
+    <linearGradient id="ch-top" x1="16" y1="14" x2="48" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFF5F0" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#ch-bg)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" />
+  <!-- Bottom collaborative foundation layer -->
+  <path
+    d="M15 41.5L32 50L49 41.5"
+    stroke="#FFC1A8"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Middle workflow layer -->
+  <path
+    d="M15 33L32 41.5L49 33"
+    stroke="#FFE4D9"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Top active workspace hub -->
+  <path
+    d="M32 14L50 23L32 32L14 23L32 14Z"
+    fill="url(#ch-top)"
+  />
+  <!-- Hub focal node -->
+  <circle cx="32" cy="23" r="3" fill="#FF3C00" />
+</svg>

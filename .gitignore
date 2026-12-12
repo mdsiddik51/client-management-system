@@ -1,6 +1,27 @@
-AI_CONTEXT
-.env
-.env.local
-.env.*.local
-.env*.local
+# Project AI context notes
+AI_CONTEXT/
 
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+
+# Environment files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

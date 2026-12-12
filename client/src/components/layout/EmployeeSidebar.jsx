@@ -38,7 +38,7 @@ export function EmployeeSidebar({ isOpen, onClose }) {
     } catch {
       // Ignore
     } finally {
-      router.push('/login');
+      router.replace('/login');
     }
   };
 

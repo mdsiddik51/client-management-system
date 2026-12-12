@@ -19,7 +19,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
 
 export default function ClientProfilePage() {
-  const { user } = useAuth();
+  const { user, refetchSession } = useAuth();
   const { success, error: toastError } = useToast();
   const fileInputRef = useRef(null);
 
@@ -93,6 +93,7 @@ export default function ClientProfilePage() {
 
     // Save to user profile
     await api.patch('/api/users/profile', { image: uploadedUrl });
+    await refetchSession?.();
 
     success('Avatar Updated', 'Profile photo uploaded successfully.');
     setUploading(false);
@@ -100,11 +101,15 @@ export default function ClientProfilePage() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (!name.trim()) {
+      toastError('Validation', 'Full name cannot be empty.');
+      return;
+    }
     setSaving(true);
 
     if (clientId) {
       const { error: clientErr } = await api.put(`/api/clients/${clientId}`, {
-        fullName: name,
+        fullName: name.trim(),
         phone,
         company,
       });
@@ -115,10 +120,11 @@ export default function ClientProfilePage() {
       }
     }
 
-    const { error: userErr } = await api.patch('/api/users/profile', { name });
+    const { error: userErr } = await api.patch('/api/users/profile', { name: name.trim() });
     if (userErr) {
       toastError('Failed to update name', userErr);
     } else {
+      await refetchSession?.();
       success('Profile Saved', 'Your contact information has been updated.');
     }
     setSaving(false);

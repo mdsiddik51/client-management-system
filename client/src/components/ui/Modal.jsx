@@ -32,14 +32,14 @@ export function Modal({ isOpen, onClose, title, children, className, size = 'md'
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
           <motion.div
             ref={overlayRef}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/40 backdrop-blur-sm"
             onClick={onClose}
           />
           <motion.div
@@ -48,7 +48,7 @@ export function Modal({ isOpen, onClose, title, children, className, size = 'md'
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              'relative z-10 w-full bg-[var(--surface)] rounded-2xl shadow-2xl',
+              'relative z-10 my-auto w-full bg-[var(--surface)] rounded-2xl shadow-2xl',
               'border border-[var(--border)]',
               sizes[size],
               className

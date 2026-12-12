@@ -1,15 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Plus, Search, FolderKanban, Calendar, Clock, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Search, FolderKanban, Calendar, Clock, Edit2, Trash2, User } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
+import { Avatar } from '@/components/ui/Avatar';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
+import { EmployeeSearchSelect } from '@/components/ui/EmployeeSearchSelect';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate } from '@/lib/utils';
 
@@ -42,10 +44,13 @@ export default function ProjectsPage() {
     status: 'Active',
   });
 
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     client: '',
+    assignedEmployee: '',
     priority: 'Medium',
     status: 'Planning',
     startDate: '',
@@ -54,10 +59,12 @@ export default function ProjectsPage() {
 
   const handleOpenCreate = () => {
     setEditingProject(null);
+    setSelectedEmployee(null);
     setFormData({
       title: '',
       description: '',
       client: clients[0]?._id || '',
+      assignedEmployee: '',
       priority: 'Medium',
       status: 'Planning',
       startDate: new Date().toISOString().split('T')[0],
@@ -68,10 +75,16 @@ export default function ProjectsPage() {
 
   const handleOpenEdit = (project) => {
     setEditingProject(project);
+    const empObj =
+      project.assignedEmployee && typeof project.assignedEmployee === 'object'
+        ? project.assignedEmployee
+        : null;
+    setSelectedEmployee(empObj);
     setFormData({
       title: project.title || '',
       description: project.description || '',
       client: project.client?._id || project.client || '',
+      assignedEmployee: empObj?._id || project.assignedEmployee || '',
       priority: project.priority || 'Medium',
       status: project.status || 'Planning',
       startDate: project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : '',
@@ -87,14 +100,19 @@ export default function ProjectsPage() {
       return;
     }
 
+    const payload = {
+      ...formData,
+      assignedEmployee: formData.assignedEmployee || null,
+    };
+
     setIsSubmitting(true);
     try {
       if (editingProject) {
-        const { error } = await api.put(`/api/projects/${editingProject._id}`, formData);
+        const { error } = await api.put(`/api/projects/${editingProject._id}`, payload);
         if (error) throw new Error(error);
         toastSuccess('Updated', `Project ${formData.title} has been updated.`);
       } else {
-        const { error } = await api.post('/api/projects', formData);
+        const { error } = await api.post('/api/projects', payload);
         if (error) throw new Error(error);
         toastSuccess('Created', `Project ${formData.title} has been created.`);
       }
@@ -217,6 +235,10 @@ export default function ProjectsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProjects.map((project) => {
             const clientName = project.client?.fullName || project.client?.name || 'Client';
+            const assignedEmp =
+              project.assignedEmployee && typeof project.assignedEmployee === 'object'
+                ? project.assignedEmployee
+                : null;
             return (
               <div
                 key={project._id}
@@ -237,9 +259,30 @@ export default function ProjectsPage() {
                   <p className="mt-1.5 text-xs text-[var(--text-secondary)] line-clamp-2">
                     {project.description || 'No description provided.'}
                   </p>
+
+                  <div className="mt-3 pt-3 border-t border-[var(--border-light)] flex items-center gap-2">
+                    {assignedEmp ? (
+                      <>
+                        <Avatar name={assignedEmp.name} src={assignedEmp.image} size="xs" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                            {assignedEmp.name}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate">
+                            {assignedEmp.email}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                        <User className="w-3.5 h-3.5" />
+                        <span>Unassigned</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-[var(--border-light)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <div className="mt-4 pt-3 border-t border-[var(--border-light)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <div className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     <span>Priority: <strong className="text-[var(--text-primary)]">{project.priority}</strong></span>
@@ -310,6 +353,15 @@ export default function ProjectsPage() {
               ))}
             </select>
           </div>
+
+          <EmployeeSearchSelect
+            label="Assign Employee"
+            value={selectedEmployee}
+            onChange={(emp) => {
+              setSelectedEmployee(emp);
+              setFormData((prev) => ({ ...prev, assignedEmployee: emp?._id || '' }));
+            }}
+          />
 
           <div>
             <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">

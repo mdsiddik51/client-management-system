@@ -1,6 +1,5 @@
 import { Readable } from 'stream';
-import { cloudinary } from '../config/cloudinary.js';
-import { config } from '../config/index.js';
+import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 
 /**
@@ -9,7 +8,7 @@ import { successResponse, errorResponse } from '../utils/response.js';
  */
 export const uploadImage = async (req, res, next) => {
   try {
-    if (!config.cloudinary.cloudName || !config.cloudinary.apiKey || !config.cloudinary.apiSecret) {
+    if (!isCloudinaryConfigured()) {
       return errorResponse(
         res,
         'Cloudinary service is not configured. Please provide CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in server/.env',

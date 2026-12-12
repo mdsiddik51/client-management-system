@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   FolderKanban,
   Calendar,
@@ -28,10 +28,11 @@ export default function EmployeeProjectsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedProject, setSelectedProject] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const handledInitialProjectRef = useRef(false);
 
-  const projects = res?.data || res || [];
+  const projects = useMemo(() => res?.data || res || [], [res]);
 
-  const handleOpenProject = async (project) => {
+  const handleOpenProject = useCallback(async (project) => {
     setSelectedProject(project);
     setLoadingDetail(true);
     const { data: detailRes, error: detailErr } = await api.get(
@@ -41,7 +42,18 @@ export default function EmployeeProjectsPage() {
       setSelectedProject(detailRes.data);
     }
     setLoadingDetail(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (handledInitialProjectRef.current || projects.length === 0 || typeof window === 'undefined') return;
+    const projectId = new URLSearchParams(window.location.search).get('projectId');
+    if (!projectId) return;
+    const match = projects.find((p) => String(p._id) === String(projectId));
+    if (match) {
+      handledInitialProjectRef.current = true;
+      handleOpenProject(match);
+    }
+  }, [projects, handleOpenProject]);
 
   const filteredProjects = projects.filter((p) => {
     const q = search.toLowerCase();
@@ -63,7 +75,7 @@ export default function EmployeeProjectsPage() {
             My Projects
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Projects connected to your assigned tasks, deadlines, and deliverable progress.
+            Projects assigned to you, deadlines, and deliverable progress.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={refetch} className="gap-1.5 self-start sm:self-auto">
@@ -117,7 +129,7 @@ export default function EmployeeProjectsPage() {
           title="No projects found"
           description={
             projects.length === 0
-              ? 'You will see projects here once tasks are assigned to you.'
+              ? 'You will see projects here once an administrator assigns a project or task to you.'
               : 'No projects match your current search or filter criteria.'
           }
         />
@@ -259,12 +271,12 @@ export default function EmployeeProjectsPage() {
 
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                My Assigned Tasks in This Project
+                Associated Tasks in This Project
               </h4>
               {loadingDetail ? (
                 <p className="text-xs text-[var(--text-muted)] py-2">Loading tasks...</p>
               ) : (selectedProject.myTasks || []).length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)] py-2">No tasks listed.</p>
+                <p className="text-xs text-[var(--text-muted)] py-2">No tasks created for this project yet.</p>
               ) : (
                 <div className="space-y-2 max-h-56 overflow-y-auto">
                   {selectedProject.myTasks.map((task) => (

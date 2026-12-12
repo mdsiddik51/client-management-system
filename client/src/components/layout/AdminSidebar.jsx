@@ -42,7 +42,7 @@ export function AdminSidebar({ isOpen, onClose }) {
     } catch {
       // Ignore
     } finally {
-      router.push('/login');
+      router.replace('/login');
     }
   };
 

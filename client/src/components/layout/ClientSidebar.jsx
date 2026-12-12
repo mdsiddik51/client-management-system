@@ -38,7 +38,7 @@ export function ClientSidebar({ isOpen, onClose }) {
     } catch {
       // Ignore
     } finally {
-      router.push('/login');
+      router.replace('/login');
     }
   };
 

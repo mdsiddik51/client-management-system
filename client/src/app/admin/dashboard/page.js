@@ -65,30 +65,19 @@ export default function AdminDashboardPage() {
     );
   }
 
-  // Format client status data for PieChart
-  // Backend returns [{_id: 'Active', count: 5}, ...] — convert to [{name, value}]
-  const clientStatusData = Array.isArray(stats.clientsByStatus) && stats.clientsByStatus.length > 0
-    ? stats.clientsByStatus.map(({ _id, count }) => ({ name: _id, value: count }))
-    : stats.clientsByStatus && typeof stats.clientsByStatus === 'object' && !Array.isArray(stats.clientsByStatus)
+  // Format client status data for PieChart (real DB data only)
+  const clientStatusData = Array.isArray(stats.clientsByStatus)
+    ? stats.clientsByStatus.map(({ _id, count }) => ({ name: _id || 'Unknown', value: count }))
+    : stats.clientsByStatus && typeof stats.clientsByStatus === 'object'
     ? Object.entries(stats.clientsByStatus).map(([name, value]) => ({ name, value }))
-    : [
-        { name: 'Lead', value: 12 },
-        { name: 'Active', value: 28 },
-        { name: 'Inactive', value: 4 },
-      ];
+    : [];
 
-  // Format projects data for BarChart
-  // Backend returns [{_id: 'Active', count: 5}, ...] — convert to [{name, value}]
-  const projectStatusData = Array.isArray(stats.projectsByStatus) && stats.projectsByStatus.length > 0
-    ? stats.projectsByStatus.map(({ _id, count }) => ({ name: _id, value: count }))
-    : stats.projectsByStatus && typeof stats.projectsByStatus === 'object' && !Array.isArray(stats.projectsByStatus)
+  // Format projects data for BarChart (real DB data only)
+  const projectStatusData = Array.isArray(stats.projectsByStatus)
+    ? stats.projectsByStatus.map(({ _id, count }) => ({ name: _id || 'Unknown', value: count }))
+    : stats.projectsByStatus && typeof stats.projectsByStatus === 'object'
     ? Object.entries(stats.projectsByStatus).map(([name, value]) => ({ name, value }))
-    : [
-        { name: 'Planning', value: 5 },
-        { name: 'Active', value: 14 },
-        { name: 'On Hold', value: 3 },
-        { name: 'Completed', value: 18 },
-      ];
+    : [];
 
   const recentActivities = stats.recentActivities || [];
 
@@ -173,7 +162,15 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="h-64 w-full pt-4">
-              {mounted ? (
+              {!mounted ? (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading metrics chart...
+                </div>
+              ) : projectStatusData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
+                  No projects recorded yet.
+                </div>
+              ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={projectStatusData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#767270" />
@@ -189,10 +186,6 @@ export default function AdminDashboardPage() {
                     <Bar dataKey="value" fill="#FF3C00" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-xs text-gray-400">
-                  Loading metrics chart...
-                </div>
               )}
             </div>
           </CardContent>
@@ -208,7 +201,15 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent className="flex flex-col items-center">
             <div className="h-48 w-full">
-              {mounted ? (
+              {!mounted ? (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading status chart...
+                </div>
+              ) : clientStatusData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
+                  No clients recorded yet.
+                </div>
+              ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -227,10 +228,6 @@ export default function AdminDashboardPage() {
                     <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-xs text-gray-400">
-                  Loading status chart...
-                </div>
               )}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 mt-3">

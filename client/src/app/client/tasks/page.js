@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   CheckSquare,
   Calendar,
@@ -28,20 +28,20 @@ export default function ClientTasksPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
 
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async () => {
     setLoading(true);
-    const { data: res, error } = await api.get('/api/tasks');
+    const { data: res, error } = await api.get('/api/tasks?limit=100');
     if (error) {
       toastError('Error', error);
     } else {
       setTasks(res.data || res || []);
     }
     setLoading(false);
-  };
+  }, [toastError]);
 
   useEffect(() => {
     fetchTasks();
-  }, []);
+  }, [fetchTasks]);
 
   const handleStatusChange = async (taskId, newStatus) => {
     setUpdatingId(taskId);

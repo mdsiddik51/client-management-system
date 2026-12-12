@@ -27,11 +27,11 @@ export default function ProjectsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch projects
-  const { data: response, loading, refetch } = useApi('/api/projects');
+  const { data: response, loading, refetch } = useApi('/api/projects', { params: { limit: 100 } });
   const projects = response?.data || [];
 
   // Fetch clients for dropdown selector
-  const { data: clientsRes, refetch: refetchClients } = useApi('/api/clients');
+  const { data: clientsRes, refetch: refetchClients } = useApi('/api/clients', { params: { limit: 100 } });
   const clients = clientsRes?.data || [];
 
   // Quick client creation state
@@ -95,13 +95,18 @@ export default function ProjectsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.title || !formData.client) {
+    if (!formData.title?.trim() || !formData.client) {
       toastError('Validation', 'Project title and client are required.');
+      return;
+    }
+    if (formData.startDate && formData.endDate && new Date(formData.endDate) < new Date(formData.startDate)) {
+      toastError('Validation', 'Target end date cannot be earlier than start date.');
       return;
     }
 
     const payload = {
       ...formData,
+      title: formData.title.trim(),
       assignedEmployee: formData.assignedEmployee || null,
     };
 
@@ -260,25 +265,42 @@ export default function ProjectsPage() {
                     {project.description || 'No description provided.'}
                   </p>
 
-                  <div className="mt-3 pt-3 border-t border-[var(--border-light)] flex items-center gap-2">
-                    {assignedEmp ? (
-                      <>
-                        <Avatar name={assignedEmp.name} src={assignedEmp.image} size="xs" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                            {assignedEmp.name}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-muted)] truncate">
-                            {assignedEmp.email}
-                          </p>
+                  <div className="mt-3 pt-3 border-t border-[var(--border-light)] space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      {assignedEmp ? (
+                        <>
+                          <Avatar name={assignedEmp.name} src={assignedEmp.image} size="xs" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                              {assignedEmp.name}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate">
+                              {assignedEmp.email}
+                            </p>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                          <User className="w-3.5 h-3.5" />
+                          <span>Unassigned</span>
                         </div>
-                      </>
-                    ) : (
-                      <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                        <User className="w-3.5 h-3.5" />
-                        <span>Unassigned</span>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1">
+                        <span>
+                          Tasks ({project.completedTaskCount ?? 0}/{project.taskCount ?? 0})
+                        </span>
+                        <span>{project.progress ?? 0}%</span>
                       </div>
-                    )}
+                      <div className="w-full h-1.5 rounded-full bg-[var(--surface-muted)] overflow-hidden">
+                        <div
+                          className="h-full bg-[#FF3C00] rounded-full transition-all duration-300"
+                          style={{ width: `${project.progress ?? 0}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 

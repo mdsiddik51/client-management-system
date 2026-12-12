@@ -4,8 +4,7 @@ import Project from '../models/Project.js';
 import Task from '../models/Task.js';
 import { getAuth } from '../lib/betterAuth.js';
 import { successResponse, errorResponse } from '../utils/response.js';
-
-const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+import { escapeRegex } from '../utils/regex.js';
 
 // Better Auth stores users in the 'user' collection (singular)
 const getUserCollection = () => mongoose.connection.collection('user');

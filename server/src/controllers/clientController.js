@@ -1,6 +1,7 @@
 import Client from '../models/Client.js';
 import Activity from '../models/Activity.js';
 import { successResponse, errorResponse } from '../utils/response.js';
+import { escapeRegex } from '../utils/regex.js';
 import mongoose from 'mongoose';
 
 // Helper: log activity
@@ -30,7 +31,7 @@ export const getClients = async (req, res, next) => {
       conditions.push({ status: req.query.status });
     }
     if (req.query.search) {
-      const searchRegex = { $regex: req.query.search, $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       conditions.push({
         $or: [
           { fullName: searchRegex },

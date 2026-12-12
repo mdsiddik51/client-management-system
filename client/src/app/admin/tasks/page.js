@@ -26,11 +26,11 @@ export default function TasksPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch tasks
-  const { data: response, loading, refetch } = useApi('/api/tasks');
+  const { data: response, loading, refetch } = useApi('/api/tasks', { params: { limit: 100 } });
   const tasks = response?.data || [];
 
   // Fetch projects for dropdown selector
-  const { data: projectsRes } = useApi('/api/projects');
+  const { data: projectsRes } = useApi('/api/projects', { params: { limit: 100 } });
   const projects = projectsRes?.data || [];
 
   // Fetch assignable users (admin team members)

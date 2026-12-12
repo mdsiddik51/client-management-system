@@ -4,6 +4,7 @@ import Project from '../models/Project.js';
 import Activity from '../models/Activity.js';
 import Notification from '../models/Notification.js';
 import { successResponse, errorResponse } from '../utils/response.js';
+import { escapeRegex } from '../utils/regex.js';
 
 const getAssigneeObjectId = (userId) =>
   mongoose.Types.ObjectId.isValid(userId) ? new mongoose.Types.ObjectId(userId) : userId;
@@ -176,7 +177,7 @@ export const getEmployeeTasks = async (req, res, next) => {
       filter.project = new mongoose.Types.ObjectId(req.query.project);
     }
     if (req.query.search) {
-      const searchRegex = { $regex: req.query.search, $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       filter.$or = [{ title: searchRegex }, { description: searchRegex }];
     }
 
@@ -314,7 +315,7 @@ export const getEmployeeProjects = async (req, res, next) => {
       projectConditions.push({ status: req.query.status });
     }
     if (req.query.search) {
-      const searchRegex = { $regex: req.query.search, $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       projectConditions.push({ $or: [{ title: searchRegex }, { description: searchRegex }] });
     }
 

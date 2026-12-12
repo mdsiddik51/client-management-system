@@ -5,9 +5,75 @@ import Task from '../models/Task.js';
 import Activity from '../models/Activity.js';
 import Notification from '../models/Notification.js';
 import { successResponse, errorResponse } from '../utils/response.js';
+import { escapeRegex } from '../utils/regex.js';
 
 const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
 const EMPLOYEE_POPULATE_FIELDS = 'name email image jobTitle department';
+
+const parseOptionalDate = (val, label) => {
+  if (val === undefined) return { provided: false, value: undefined };
+  if (val === null || val === '') return { provided: true, value: null };
+  const parsed = new Date(val);
+  if (Number.isNaN(parsed.getTime())) {
+    return { error: `Invalid ${label} date format.` };
+  }
+  return { provided: true, value: parsed };
+};
+
+const validateProjectDates = (startInput, endInput, existingProject = null) => {
+  const s = parseOptionalDate(startInput, 'start');
+  if (s.error) return { valid: false, message: s.error };
+  const e = parseOptionalDate(endInput, 'end');
+  if (e.error) return { valid: false, message: e.error };
+
+  const effectiveStart = s.provided ? s.value : existingProject?.startDate || null;
+  const effectiveEnd = e.provided ? e.value : existingProject?.endDate || null;
+
+  if (effectiveStart && effectiveEnd && new Date(effectiveEnd) < new Date(effectiveStart)) {
+    return { valid: false, message: 'Target end date cannot be earlier than start date.' };
+  }
+  return {
+    valid: true,
+    ...(s.provided ? { startDate: s.value } : {}),
+    ...(e.provided ? { endDate: e.value } : {}),
+  };
+};
+
+const attachTaskProgress = async (projects) => {
+  if (!Array.isArray(projects) || projects.length === 0) return [];
+  const projectIds = projects.map((p) => p._id);
+  const stats = await Task.aggregate([
+    { $match: { project: { $in: projectIds } } },
+    {
+      $group: {
+        _id: '$project',
+        taskCount: { $sum: 1 },
+        completedTaskCount: {
+          $sum: { $cond: [{ $eq: ['$status', 'Done'] }, 1, 0] },
+        },
+      },
+    },
+  ]);
+  const statsMap = new Map(stats.map((s) => [String(s._id), s]));
+  return projects.map((proj) => {
+    const obj = typeof proj.toObject === 'function' ? proj.toObject() : proj;
+    const s = statsMap.get(String(obj._id));
+    const taskCount = s?.taskCount || 0;
+    const completedTaskCount = s?.completedTaskCount || 0;
+    const progress =
+      taskCount > 0
+        ? Math.round((completedTaskCount / taskCount) * 100)
+        : obj.status === 'Completed'
+        ? 100
+        : 0;
+    return {
+      ...obj,
+      taskCount,
+      completedTaskCount,
+      progress,
+    };
+  });
+};
 
 const logActivity = async (type, userId, targetId, description, metadata = {}) => {
   try {
@@ -103,7 +169,7 @@ export const getProjects = async (req, res, next) => {
     }
 
     if (req.query.search) {
-      const searchRegex = { $regex: req.query.search, $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       conditions.push({ $or: [{ title: searchRegex }, { description: searchRegex }] });
     }
 
@@ -123,7 +189,9 @@ export const getProjects = async (req, res, next) => {
       Project.countDocuments(filter),
     ]);
 
-    return successResponse(res, projects, 'Projects fetched', 200, { total, page, limit });
+    const enrichedProjects = await attachTaskProgress(projects);
+
+    return successResponse(res, enrichedProjects, 'Projects fetched', 200, { total, page, limit });
   } catch (err) {
     next(err);
   }
@@ -163,7 +231,8 @@ export const getProject = async (req, res, next) => {
       }
     }
 
-    return successResponse(res, project);
+    const [enriched] = await attachTaskProgress([project]);
+    return successResponse(res, enriched);
   } catch (err) {
     next(err);
   }
@@ -184,6 +253,13 @@ export const createProject = async (req, res, next) => {
     if (!existingClient) {
       return errorResponse(res, 'Selected client does not exist.', 404);
     }
+
+    const dateCheck = validateProjectDates(req.body.startDate, req.body.endDate);
+    if (!dateCheck.valid) {
+      return errorResponse(res, dateCheck.message, 400);
+    }
+    if (dateCheck.startDate !== undefined) payload.startDate = dateCheck.startDate;
+    if (dateCheck.endDate !== undefined) payload.endDate = dateCheck.endDate;
 
     const employeeCheck = await validateAssignedEmployee(req.body.assignedEmployee);
     if (!employeeCheck.valid) {
@@ -224,6 +300,17 @@ export const updateProject = async (req, res, next) => {
     if (!project) return errorResponse(res, 'Project not found', 404);
 
     const payload = pickProjectFields(req.body);
+
+    if (payload.title !== undefined && !String(payload.title).trim()) {
+      return errorResponse(res, 'Project title cannot be empty.', 400);
+    }
+
+    const dateCheck = validateProjectDates(req.body.startDate, req.body.endDate, project);
+    if (!dateCheck.valid) {
+      return errorResponse(res, dateCheck.message, 400);
+    }
+    if (dateCheck.startDate !== undefined) payload.startDate = dateCheck.startDate;
+    if (dateCheck.endDate !== undefined) payload.endDate = dateCheck.endDate;
 
     if (payload.client !== undefined) {
       if (!payload.client || !OBJECT_ID_REGEX.test(String(payload.client).trim())) {

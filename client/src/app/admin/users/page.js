@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert,
   Trash2,
@@ -46,7 +46,7 @@ export default function AdminUsersPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     const { data: res, error } = await api.get('/api/users?limit=100');
     if (error) {
@@ -55,11 +55,11 @@ export default function AdminUsersPage() {
       setUsers(res.data || res || []);
     }
     setLoading(false);
-  };
+  }, [toastError]);
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [fetchUsers]);
 
   const handleOpenCreate = () => {
     setCreateForm({

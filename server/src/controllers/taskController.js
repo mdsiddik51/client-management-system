@@ -5,6 +5,21 @@ import Client from '../models/Client.js';
 import Activity from '../models/Activity.js';
 import Notification from '../models/Notification.js';
 import { successResponse, errorResponse } from '../utils/response.js';
+import { escapeRegex } from '../utils/regex.js';
+
+const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
+const ALLOWED_TASK_STATUSES = ['Todo', 'In Progress', 'Review', 'Done', 'Cancelled'];
+
+const pickTaskFields = (body) => {
+  const allowed = ['title', 'description', 'project', 'assignedTo', 'dueDate', 'priority', 'status'];
+  const payload = {};
+  for (const key of allowed) {
+    if (body[key] !== undefined) {
+      payload[key] = body[key];
+    }
+  }
+  return payload;
+};
 
 const logActivity = async (type, userId, targetId, description, metadata = {}) => {
   try {
@@ -84,7 +99,7 @@ export const getTasks = async (req, res, next) => {
     }
 
     if (req.query.search) {
-      const searchRegex = { $regex: req.query.search, $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       filter.$or = [{ title: searchRegex }, { description: searchRegex }];
     }
 
@@ -139,14 +154,32 @@ export const getTask = async (req, res, next) => {
 // POST /api/tasks
 export const createTask = async (req, res, next) => {
   try {
-    const { assignedTo, project, ...rest } = req.body;
+    const payload = pickTaskFields(req.body);
+    const { assignedTo, project } = payload;
 
-    if (!project || !mongoose.Types.ObjectId.isValid(project)) {
+    if (!payload.title || !String(payload.title).trim()) {
+      return errorResponse(res, 'Task title is required.', 400);
+    }
+    payload.title = String(payload.title).trim();
+
+    if (!project || !OBJECT_ID_REGEX.test(String(project).trim())) {
       return errorResponse(res, 'Valid project ID is required.', 400);
     }
     const existingProject = await Project.findById(project);
     if (!existingProject) {
       return errorResponse(res, 'Selected project does not exist.', 404);
+    }
+
+    if (payload.dueDate !== undefined) {
+      if (payload.dueDate === null || payload.dueDate === '') {
+        payload.dueDate = null;
+      } else {
+        const parsedDue = new Date(payload.dueDate);
+        if (Number.isNaN(parsedDue.getTime())) {
+          return errorResponse(res, 'Invalid due date format.', 400);
+        }
+        payload.dueDate = parsedDue;
+      }
     }
 
     if (assignedTo) {
@@ -155,8 +188,7 @@ export const createTask = async (req, res, next) => {
     }
 
     const task = await Task.create({
-      ...rest,
-      project,
+      ...payload,
       assignedTo: assignedTo || null,
       assignedBy: req.user.id,
     });
@@ -194,13 +226,22 @@ export const updateTask = async (req, res, next) => {
         return errorResponse(res, 'Forbidden – deliverable does not belong to your projects', 403);
       }
       const { status } = req.body;
-      if (!status) {
-        return errorResponse(res, 'Only status can be updated by client', 400);
+      if (!status || !ALLOWED_TASK_STATUSES.includes(status)) {
+        return errorResponse(
+          res,
+          `Only a valid status may be updated by client (${ALLOWED_TASK_STATUSES.join(', ')})`,
+          400
+        );
       }
       task.status = status;
       await task.save();
+      const populated = await task.populate([
+        { path: 'project', select: 'title status endDate' },
+        { path: 'assignedTo', select: 'name email image jobTitle department' },
+        { path: 'assignedBy', select: 'name email' },
+      ]);
       await logActivity('task_updated', req.user.id, task._id, `Task status updated to ${status}`);
-      return successResponse(res, task, 'Task status updated');
+      return successResponse(res, populated, 'Task status updated');
     }
 
     if (role === 'EMPLOYEE') {
@@ -208,7 +249,7 @@ export const updateTask = async (req, res, next) => {
         return errorResponse(res, 'Forbidden – you can only update tasks assigned to you', 403);
       }
       const { status } = req.body;
-      if (!status || !['Todo', 'In Progress', 'Review', 'Done', 'Cancelled'].includes(status)) {
+      if (!status || !ALLOWED_TASK_STATUSES.includes(status)) {
         return errorResponse(res, 'Employees may only update task status to a valid status', 400);
       }
       task.status = status;
@@ -231,19 +272,49 @@ export const updateTask = async (req, res, next) => {
       return successResponse(res, populated, 'Task status updated');
     }
 
-    // Admin can update all task fields
-    const { assignedTo, ...rest } = req.body;
+    // Admin can update whitelisted task fields
+    const payload = pickTaskFields(req.body);
+    const { assignedTo, project } = payload;
     const previousAssignee = task.assignedTo ? String(task.assignedTo) : null;
+
+    if (payload.title !== undefined) {
+      if (!String(payload.title).trim()) {
+        return errorResponse(res, 'Task title cannot be empty.', 400);
+      }
+      payload.title = String(payload.title).trim();
+    }
+
+    if (project !== undefined) {
+      if (!project || !OBJECT_ID_REGEX.test(String(project).trim())) {
+        return errorResponse(res, 'Valid project ID is required.', 400);
+      }
+      const existingProject = await Project.findById(project);
+      if (!existingProject) {
+        return errorResponse(res, 'Selected project does not exist.', 404);
+      }
+    }
+
+    if (payload.dueDate !== undefined) {
+      if (payload.dueDate === null || payload.dueDate === '') {
+        payload.dueDate = null;
+      } else {
+        const parsedDue = new Date(payload.dueDate);
+        if (Number.isNaN(parsedDue.getTime())) {
+          return errorResponse(res, 'Invalid due date format.', 400);
+        }
+        payload.dueDate = parsedDue;
+      }
+    }
 
     if (assignedTo !== undefined) {
       if (assignedTo) {
         const check = await validateAssignee(assignedTo);
         if (!check.valid) return errorResponse(res, check.message, 400);
       }
-      rest.assignedTo = assignedTo || null;
+      payload.assignedTo = assignedTo || null;
     }
 
-    const updated = await Task.findByIdAndUpdate(req.params.id, rest, {
+    const updated = await Task.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     }).populate([

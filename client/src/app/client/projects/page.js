@@ -84,7 +84,14 @@ export default function ClientProjectsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProjects.map((p) => {
             const isCompleted = p.status === 'Completed';
-            const progress = isCompleted ? 100 : p.status === 'Active' ? 65 : p.status === 'Planning' ? 25 : 50;
+            const taskCount = p.taskCount ?? 0;
+            const completedTaskCount = p.completedTaskCount ?? 0;
+            const progress =
+              typeof p.progress === 'number'
+                ? p.progress
+                : isCompleted
+                ? 100
+                : 0;
 
             return (
               <Card key={p._id} className="flex flex-col justify-between hover:shadow-apple transition-all duration-300">
@@ -107,7 +114,11 @@ export default function ClientProjectsPage() {
                   {/* Progress bar */}
                   <div>
                     <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 font-medium mb-1.5">
-                      <span>Progress</span>
+                      <span>
+                        {taskCount > 0
+                          ? `Tasks (${completedTaskCount}/${taskCount})`
+                          : 'Progress'}
+                      </span>
                       <span>{progress}%</span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-[var(--surface-muted)] overflow-hidden">

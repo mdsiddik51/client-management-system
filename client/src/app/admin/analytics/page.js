@@ -28,37 +28,13 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
 import { Button } from '@/components/ui/Button';
 import { SkeletonCard, SkeletonLine } from '@/components/ui/Skeleton';
+import { useToast } from '@/components/ui/Toast';
 
 const COLORS = ['#FF3C00', '#16A34A', '#D97706', '#DC2626', '#FF764D'];
 
-// Mock monthly client acquisition curve
-const clientGrowthData = [
-  { month: 'Jan', clients: 12 },
-  { month: 'Feb', clients: 19 },
-  { month: 'Mar', clients: 25 },
-  { month: 'Apr', clients: 32 },
-  { month: 'May', clients: 40 },
-  { month: 'Jun', clients: 58 },
-  { month: 'Jul', clients: 72 },
-  { month: 'Aug', clients: 95 },
-  { month: 'Sep', clients: 110 },
-  { month: 'Oct', clients: 135 },
-  { month: 'Nov', clients: 158 },
-  { month: 'Dec', clients: 182 },
-];
-
-// Mock monthly projects delivered
-const projectDeliveryData = [
-  { month: 'Jun', completed: 6, started: 8 },
-  { month: 'Jul', completed: 8, started: 10 },
-  { month: 'Aug', completed: 11, started: 12 },
-  { month: 'Sep', completed: 9, started: 14 },
-  { month: 'Oct', completed: 14, started: 15 },
-  { month: 'Nov', completed: 16, started: 18 },
-];
-
 export default function AdminAnalyticsPage() {
   const [mounted, setMounted] = useState(false);
+  const { success: toastSuccess } = useToast();
   const { data: response, loading } = useApi('/api/analytics/dashboard');
   const stats = response?.data || {};
 
@@ -86,16 +62,43 @@ export default function AdminAnalyticsPage() {
     );
   }
 
-  const taskStatusData = Array.isArray(stats.tasksByStatus) && stats.tasksByStatus.length > 0
-    ? stats.tasksByStatus.map(({ _id, count }) => ({ name: _id, value: count }))
-    : stats.tasksByStatus && typeof stats.tasksByStatus === 'object' && !Array.isArray(stats.tasksByStatus)
+  const clientGrowthData = Array.isArray(stats.clientGrowth) ? stats.clientGrowth : [];
+  const projectDeliveryData = Array.isArray(stats.projectVelocity) ? stats.projectVelocity : [];
+  const taskStatusData = Array.isArray(stats.tasksByStatus)
+    ? stats.tasksByStatus.map(({ _id, count }) => ({ name: _id || 'Unknown', value: count }))
+    : stats.tasksByStatus && typeof stats.tasksByStatus === 'object'
     ? Object.entries(stats.tasksByStatus).map(([name, value]) => ({ name, value }))
-    : [
-        { name: 'Todo', value: 14 },
-        { name: 'In Progress', value: 22 },
-        { name: 'Review', value: 8 },
-        { name: 'Done', value: 45 },
-      ];
+    : [];
+
+  const handleExportCsv = () => {
+    const rows = [
+      ['Metric', 'Value'],
+      ['Total Clients', stats.totalClients ?? 0],
+      ['Active Clients', stats.activeClients ?? 0],
+      ['New Clients This Month', stats.newClientsThisMonth ?? 0],
+      ['Total Projects', stats.totalProjects ?? 0],
+      ['Total Tasks', stats.totalTasks ?? 0],
+      ['Completed Tasks', stats.completedTasks ?? 0],
+      ['Active Tasks', stats.activeTasks ?? 0],
+      ['Task Completion Rate (%)', stats.taskCompletionRate ?? 0],
+      [],
+      ['Task Status', 'Count'],
+      ...taskStatusData.map((t) => [t.name, t.value]),
+    ];
+    const csv = rows
+      .map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `cms-analytics-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toastSuccess('Report Exported', 'Analytics CSV report downloaded.');
+  };
 
   return (
     <div className="space-y-8">
@@ -115,7 +118,7 @@ export default function AdminAnalyticsPage() {
             variant="outline"
             size="sm"
             className="gap-1.5"
-            onClick={() => alert('Report generated and downloaded successfully.')}
+            onClick={handleExportCsv}
           >
             <Download className="w-4 h-4" />
             <span>Export CSV</span>
@@ -127,27 +130,22 @@ export default function AdminAnalyticsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           title="Total Directory Clients"
-          value={stats.totalClients ?? 48}
-          change="+24%"
-          trend="up"
+          value={stats.totalClients ?? 0}
           icon={Users2}
-          description="YoY client volume"
+          description={`${stats.activeClients ?? 0} active clients`}
         />
         <StatCard
-          title="Total Active Projects"
-          value={stats.totalProjects ?? 16}
-          change="+18%"
-          trend="up"
+          title="Total Projects"
+          value={stats.totalProjects ?? 0}
           icon={FolderKanban}
-          description="In progress"
+          description={`${stats.newProjectsThisMonth ?? 0} created this month`}
         />
         <StatCard
           title="Task Completion Rate"
-          value="94.2%"
-          change="+3.1%"
-          trend="up"
+          value={`${stats.taskCompletionRate ?? 0}%`}
+          trend={(stats.taskCompletionRate ?? 0) >= 50 ? 'up' : 'neutral'}
           icon={TrendingUp}
-          description="Deliverables on-time"
+          description={`${stats.completedTasks ?? 0}/${stats.totalTasks ?? 0} tasks done`}
         />
       </div>
 
@@ -157,19 +155,27 @@ export default function AdminAnalyticsPage() {
           <div>
             <CardTitle>Client Growth Curve</CardTitle>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Cumulative client acquisitions over the calendar year
+              Monthly client acquisitions over the past 6 months
             </p>
           </div>
-          <span className="text-xs text-gray-400">Past 12 Months</span>
+          <span className="text-xs text-gray-400">Past 6 Months</span>
         </CardHeader>
         <CardContent>
           <div className="h-72 w-full pt-4">
-            {mounted ? (
+            {!mounted ? (
+              <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                Loading client growth chart...
+              </div>
+            ) : clientGrowthData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
+                No client acquisition data yet.
+              </div>
+            ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={clientGrowthData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DBD4CF" opacity={0.6} />
                   <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="#767270" />
-                  <YAxis tick={{ fontSize: 12 }} stroke="#767270" />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="#767270" />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: '#FFFFFF',
@@ -187,10 +193,6 @@ export default function AdminAnalyticsPage() {
                   />
                 </LineChart>
               </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-xs text-gray-400">
-                Loading client growth chart...
-              </div>
             )}
           </div>
         </CardContent>
@@ -203,26 +205,30 @@ export default function AdminAnalyticsPage() {
           <CardHeader>
             <CardTitle>Project Velocity</CardTitle>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              New project kickoffs vs successfully completed deliverables
+              New project kickoffs vs completed projects (past 6 months)
             </p>
           </CardHeader>
           <CardContent>
             <div className="h-64 w-full pt-4">
-              {mounted ? (
+              {!mounted ? (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading velocity chart...
+                </div>
+              ) : projectDeliveryData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
+                  No project activity data yet.
+                </div>
+              ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={projectDeliveryData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DBD4CF" opacity={0.6} />
                     <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="#767270" />
-                    <YAxis tick={{ fontSize: 12 }} stroke="#767270" />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="#767270" />
                     <Tooltip />
                     <Bar dataKey="started" name="Started" fill="#FF764D" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="completed" name="Completed" fill="#FF3C00" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-xs text-gray-400">
-                  Loading velocity chart...
-                </div>
               )}
             </div>
           </CardContent>
@@ -238,7 +244,15 @@ export default function AdminAnalyticsPage() {
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center">
             <div className="h-56 w-full">
-              {mounted ? (
+              {!mounted ? (
+                <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                  Loading task distribution chart...
+                </div>
+              ) : taskStatusData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
+                  No tasks recorded yet.
+                </div>
+              ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -257,10 +271,6 @@ export default function AdminAnalyticsPage() {
                     <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-xs text-gray-400">
-                  Loading task distribution chart...
-                </div>
               )}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 mt-2">

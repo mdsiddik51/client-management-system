@@ -44,14 +44,14 @@ export default function ClientDetailsPage() {
   const client = clientRes?.data || null;
 
   // Fetch client projects
-  const { data: projectsRes } = useApi('/api/projects');
+  const { data: projectsRes } = useApi('/api/projects', { params: { limit: 100 } });
   const allProjects = projectsRes?.data || [];
   const clientProjects = allProjects.filter(
     (p) => String(p.client?._id || p.client) === String(clientId)
   );
 
   // Fetch client tasks
-  const { data: tasksRes } = useApi('/api/tasks');
+  const { data: tasksRes } = useApi('/api/tasks', { params: { limit: 100 } });
   const allTasks = tasksRes?.data || [];
   const clientTasks = allTasks.filter(
     (t) =>

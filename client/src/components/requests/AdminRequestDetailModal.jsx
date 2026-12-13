@@ -13,7 +13,7 @@ import {
   XCircle,
   HelpCircle,
   SearchCheck,
-  Rocket,
+  Users,
   FolderKanban,
   ArrowRight,
   Lock,
@@ -26,6 +26,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
+import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate, formatCurrency, getRelativeTime } from '@/lib/utils';
 import { PROJECT_REQUEST_STATUSES, formatFileSize } from '@/lib/projectRequests';
@@ -41,9 +42,9 @@ const CONFIRM_COPY = {
   Approved: {
     title: 'Approve Project Request',
     description:
-      'Are you sure you want to approve this project request? The client will be notified and you will be able to convert it into an active project.',
+      'Approving this request will immediately activate it as a project (or reuse the existing linked project) and notify the client. You can assign employees right after approval.',
     variant: 'primary',
-    confirmLabel: 'Confirm Approval',
+    confirmLabel: 'Approve Project',
   },
   Rejected: {
     title: 'Reject Project Request',
@@ -72,7 +73,7 @@ export function AdminRequestDetailModal({
   onClose,
   request,
   onUpdated,
-  onOpenConvert,
+  onOpenAssignEmployees,
 }) {
   const { success: toastSuccess, error: toastError } = useToast();
 
@@ -133,22 +134,40 @@ export function AdminRequestDetailModal({
   };
 
   const handleConfirmStatusChange = async () => {
-    if (!pendingActionStatus) return;
+    if (!pendingActionStatus || submittingReview) return;
     setSubmittingReview(true);
     try {
-      const { data: res, error } = await api.patch(`/api/project-requests/${request._id}/review`, {
-        status: pendingActionStatus,
-        adminFeedback: adminFeedback.trim(),
-        internalNotes,
-      });
-      if (error) throw new Error(error);
+      if (pendingActionStatus === 'Approved') {
+        const { data: res, error } = await api.post(`/api/project-requests/${request._id}/approve`, {
+          adminFeedback: adminFeedback.trim(),
+          internalNotes,
+        });
+        if (error) throw new Error(error);
+        const updatedReq = res?.data?.request || res?.data || res;
+        const alreadyConverted = res?.data?.alreadyConverted;
+        toastSuccess(
+          alreadyConverted ? 'Project Already Active' : 'Project Approved',
+          alreadyConverted
+            ? `"${request.projectTitle}" is already linked to an active project.`
+            : `"${request.projectTitle}" has been approved and is ready for employee assignment.`
+        );
+        setPendingActionStatus(null);
+        onUpdated?.(updatedReq);
+      } else {
+        const { data: res, error } = await api.patch(`/api/project-requests/${request._id}/review`, {
+          status: pendingActionStatus,
+          adminFeedback: adminFeedback.trim(),
+          internalNotes,
+        });
+        if (error) throw new Error(error);
 
-      toastSuccess(
-        'Status Updated',
-        `Request "${request.projectTitle}" is now "${pendingActionStatus}".`
-      );
-      setPendingActionStatus(null);
-      onUpdated?.(res?.data || res);
+        toastSuccess(
+          'Status Updated',
+          `Request "${request.projectTitle}" is now "${pendingActionStatus}".`
+        );
+        setPendingActionStatus(null);
+        onUpdated?.(res?.data || res);
+      }
     } catch (err) {
       toastError('Update Failed', err?.message || 'Failed to update request status.');
     } finally {
@@ -183,20 +202,25 @@ export function AdminRequestDetailModal({
 
             <div className="flex items-center gap-2">
               <Badge variant={request.status}>{request.status}</Badge>
-              {request.status === 'Approved' && !isConverted && (
+              {convertedProject && onOpenAssignEmployees && (
                 <Button
                   size="sm"
-                  onClick={() => onOpenConvert?.(request)}
+                  onClick={() =>
+                    onOpenAssignEmployees({
+                      ...convertedProject,
+                      client: clientObj,
+                    })
+                  }
                   className="gap-1.5 shadow-sm"
                 >
-                  <Rocket className="w-3.5 h-3.5" />
-                  <span>Convert to Project</span>
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Assign Employees</span>
                 </Button>
               )}
             </div>
           </div>
 
-          {/* Converted Project Card */}
+          {/* Linked Approved Project Card */}
           {convertedProject && (
             <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3">
@@ -205,19 +229,57 @@ export function AdminRequestDetailModal({
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                    Converted into Project
+                    Active Project Linked
                   </p>
                   <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-0.5">
                     <strong>{convertedProject.title}</strong> · Status: {convertedProject.status}
                   </p>
+                  {Array.isArray(convertedProject.assignedEmployees) &&
+                  convertedProject.assignedEmployees.length > 0 ? (
+                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                      <span className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                        Assigned:
+                      </span>
+                      {convertedProject.assignedEmployees.map((emp) => (
+                        <span
+                          key={emp._id || emp}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/80 dark:bg-black/20 text-[11px] text-emerald-900 dark:text-emerald-200"
+                        >
+                          <Avatar name={emp.name || 'Staff'} src={emp.image} size="xs" />
+                          <span>{emp.name || 'Employee'}</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1">
+                      No employees assigned yet — click Assign Employees to assign your team.
+                    </p>
+                  )}
                 </div>
               </div>
-              <Link href="/admin/projects" onClick={onClose}>
-                <Button size="sm" variant="secondary" className="gap-1.5">
-                  <span>Open Projects</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {onOpenAssignEmployees && (
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      onOpenAssignEmployees({
+                        ...convertedProject,
+                        client: clientObj,
+                      })
+                    }
+                    className="gap-1.5"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Assign Employees</span>
+                  </Button>
+                )}
+                <Link href={`/admin/projects?projectId=${convertedProject._id}`} onClick={onClose}>
+                  <Button size="sm" variant="secondary" className="gap-1.5">
+                    <span>Open Projects</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                </Link>
+              </div>
             </div>
           )}
 
@@ -469,11 +531,12 @@ export function AdminRequestDetailModal({
                       <Button
                         type="button"
                         size="sm"
+                        disabled={submittingReview}
                         onClick={() => requestStatusChange('Approved')}
                         className="gap-1.5 justify-center bg-emerald-600 hover:bg-emerald-700 text-white"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>Approve Request</span>
+                        <span>Approve Project</span>
                       </Button>
 
                       <Button
@@ -519,14 +582,19 @@ export function AdminRequestDetailModal({
           {/* Modal Footer */}
           <div className="flex justify-between items-center pt-4 border-t border-[var(--border-light)]">
             <div>
-              {request.status === 'Approved' && !isConverted && (
+              {convertedProject && onOpenAssignEmployees && (
                 <Button
                   size="sm"
-                  onClick={() => onOpenConvert?.(request)}
+                  onClick={() =>
+                    onOpenAssignEmployees({
+                      ...convertedProject,
+                      client: clientObj,
+                    })
+                  }
                   className="gap-1.5"
                 >
-                  <Rocket className="w-4 h-4" />
-                  <span>Convert to Project</span>
+                  <Users className="w-4 h-4" />
+                  <span>Assign Employees</span>
                 </Button>
               )}
             </div>

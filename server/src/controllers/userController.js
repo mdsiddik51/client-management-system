@@ -189,6 +189,10 @@ export const deleteUser = async (req, res, next) => {
       mongoose.connection.collection('account').deleteMany({ userId: userIdFilter }).catch(() => {}),
       Task.updateMany({ assignedTo: targetUser._id }, { $set: { assignedTo: null } }).catch(() => {}),
       Project.updateMany({ assignedEmployee: targetUser._id }, { $set: { assignedEmployee: null } }).catch(() => {}),
+      Project.updateMany(
+        { assignedEmployees: targetUser._id },
+        { $pull: { assignedEmployees: targetUser._id } }
+      ).catch(() => {}),
     ]);
 
     return successResponse(res, null, 'User deleted');
@@ -205,7 +209,8 @@ export const getAssignableUsers = async (req, res, next) => {
 
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     if (search) {
-      filter.name = { $regex: escapeRegex(search), $options: 'i' };
+      const regex = { $regex: escapeRegex(search), $options: 'i' };
+      filter.$or = [{ name: regex }, { email: regex }, { jobTitle: regex }, { department: regex }];
     }
 
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));

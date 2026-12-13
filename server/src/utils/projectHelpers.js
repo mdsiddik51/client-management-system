@@ -69,6 +69,100 @@ export const validateAssignedEmployee = async (assignedEmployee) => {
   return { valid: true, employeeId: user._id, user };
 };
 
+export const validateAssignedEmployees = async (assignedEmployees) => {
+  if (assignedEmployees === undefined) {
+    return { valid: true, provided: false, employeeIds: [], users: [] };
+  }
+  if (assignedEmployees === null) {
+    return { valid: true, provided: true, employeeIds: [], users: [] };
+  }
+  if (!Array.isArray(assignedEmployees)) {
+    return {
+      valid: false,
+      status: 400,
+      message: 'Assigned employees must be provided as an array of employee IDs.',
+    };
+  }
+
+  const dedupedIds = [];
+  const seen = new Set();
+
+  for (const item of assignedEmployees) {
+    const rawId =
+      typeof item === 'string'
+        ? item.trim()
+        : item && typeof item === 'object' && (item._id || item.id)
+        ? String(item._id || item.id).trim()
+        : '';
+
+    if (!rawId || !OBJECT_ID_REGEX.test(rawId)) {
+      return { valid: false, status: 400, message: 'One or more employee IDs have an invalid format.' };
+    }
+    if (!seen.has(rawId)) {
+      seen.add(rawId);
+      dedupedIds.push(rawId);
+    }
+  }
+
+  if (dedupedIds.length === 0) {
+    return { valid: true, provided: true, employeeIds: [], users: [] };
+  }
+
+  const objectIds = dedupedIds.map((id) => new mongoose.Types.ObjectId(id));
+  const col = mongoose.connection.collection('user');
+  const users = await col.find({ _id: { $in: objectIds } }).toArray();
+
+  if (users.length !== dedupedIds.length) {
+    return {
+      valid: false,
+      status: 404,
+      message: 'One or more selected employees do not exist.',
+    };
+  }
+
+  const invalidRoleUser = users.find((u) => String(u.role || '').toUpperCase() !== 'EMPLOYEE');
+  if (invalidRoleUser) {
+    return {
+      valid: false,
+      status: 400,
+      message: `User "${invalidRoleUser.name || invalidRoleUser.email}" does not have the EMPLOYEE role and cannot be assigned.`,
+    };
+  }
+
+  const userMap = new Map(users.map((u) => [String(u._id), u]));
+  const orderedUsers = dedupedIds.map((id) => userMap.get(id)).filter(Boolean);
+
+  return {
+    valid: true,
+    provided: true,
+    employeeIds: orderedUsers.map((u) => u._id),
+    users: orderedUsers,
+  };
+};
+
+export const getProjectAssignedEmployeeIds = (project) => {
+  if (!project) return [];
+  const ids = [];
+  const seen = new Set();
+  if (Array.isArray(project.assignedEmployees)) {
+    for (const emp of project.assignedEmployees) {
+      const id = emp?._id || emp;
+      if (id && !seen.has(String(id))) {
+        seen.add(String(id));
+        ids.push(String(id));
+      }
+    }
+  }
+  if (project.assignedEmployee) {
+    const id = project.assignedEmployee?._id || project.assignedEmployee;
+    if (id && !seen.has(String(id))) {
+      seen.add(String(id));
+      ids.push(String(id));
+    }
+  }
+  return ids;
+};
+
 /**
  * Resolves the Client document for an authenticated CLIENT user.
  * Links userId if matched by email, or optionally creates one if missing.

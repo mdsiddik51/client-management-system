@@ -97,12 +97,15 @@ export function ClientRequestsList({
                     <div className="truncate">{req.projectTitle}</div>
                     {converted && (
                       <Link
-                        href="/client/projects"
+                        href={`/client/projects?projectId=${req.projectId._id}`}
                         onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline mt-0.5"
                       >
                         <FolderKanban className="w-3 h-3" />
-                        <span>Project: {req.projectId.title}</span>
+                        <span>
+                          Project: {req.projectId.title} ({req.projectId.status}
+                          {typeof req.projectId.progress === 'number' ? ` · ${req.projectId.progress}%` : ''})
+                        </span>
                       </Link>
                     )}
                   </TableCell>
@@ -210,10 +213,13 @@ export function ClientRequestsList({
 
               {converted && (
                 <Link
-                  href="/client/projects"
+                  href={`/client/projects?projectId=${req.projectId._id}`}
                   className="flex items-center justify-between p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-xs text-emerald-700 dark:text-emerald-300 font-medium"
                 >
-                  <span className="truncate">Project: {req.projectId.title}</span>
+                  <span className="truncate">
+                    Project: {req.projectId.title} ({req.projectId.status}
+                    {typeof req.projectId.progress === 'number' ? ` · ${req.projectId.progress}%` : ''})
+                  </span>
                   <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" />
                 </Link>
               )}

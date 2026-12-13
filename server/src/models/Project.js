@@ -12,6 +12,16 @@ const projectSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    assignedEmployees: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+        },
+      ],
+      default: [],
+      index: true,
+    },
     assignedAdmin: { type: mongoose.Schema.Types.Mixed },
     startDate: { type: Date },
     endDate: { type: Date },
@@ -47,5 +57,11 @@ const projectSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const Project = mongoose.model('Project', projectSchema);
+projectSchema.index({ client: 1, createdAt: -1 });
+projectSchema.index(
+  { sourceRequestId: 1 },
+  { unique: true, partialFilterExpression: { sourceRequestId: { $type: 'objectId' } } }
+);
+
+const Project = mongoose.models.Project || mongoose.model('Project', projectSchema);
 export default Project;

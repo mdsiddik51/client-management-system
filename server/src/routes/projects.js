@@ -6,6 +6,7 @@ import {
   getProject,
   createProject,
   updateProject,
+  assignProjectEmployees,
   deleteProject,
 } from '../controllers/projectController.js';
 
@@ -18,6 +19,7 @@ router.post('/', authorize('ADMIN'), createProject);
 
 router.get('/:id', getProject);
 router.put('/:id', authorize('ADMIN'), updateProject);
+router.patch('/:id/assign-employees', authorize('ADMIN'), assignProjectEmployees);
 router.delete('/:id', authorize('ADMIN'), deleteProject);
 
 export default router;

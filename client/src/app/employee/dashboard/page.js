@@ -315,7 +315,10 @@ export default function EmployeeDashboardPage() {
                         <h4 className="text-sm font-semibold text-[var(--text-primary)] truncate">
                           {p.title}
                         </h4>
-                        <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                          {p.client?.company || p.client?.fullName
+                            ? `${p.client.company || p.client.fullName} · `
+                            : ''}
                           {p.completedTasksCount}/{p.assignedTasksCount} tasks completed
                         </p>
                       </div>

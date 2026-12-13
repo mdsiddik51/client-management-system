@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus, Search, FolderKanban, Calendar, Clock, Edit2, Trash2, User } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, Search, FolderKanban, Calendar, Clock, Edit2, Trash2, User, Users } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import { EmployeeSearchSelect } from '@/components/ui/EmployeeSearchSelect';
+import { AssignEmployeesModal } from '@/components/projects/AssignEmployeesModal';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate } from '@/lib/utils';
 
@@ -23,12 +24,20 @@ export default function ProjectsPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
+  const [assignTarget, setAssignTarget] = useState(null);
+  const [highlightedId, setHighlightedId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch projects
   const { data: response, loading, refetch } = useApi('/api/projects', { params: { limit: 100 } });
   const projects = response?.data || [];
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const pid = new URLSearchParams(window.location.search).get('projectId');
+    if (pid) setHighlightedId(pid);
+  }, []);
 
   // Fetch clients for dropdown selector
   const { data: clientsRes, refetch: refetchClients } = useApi('/api/clients', { params: { limit: 100 } });
@@ -105,10 +114,25 @@ export default function ProjectsPage() {
     }
 
     const payload = {
-      ...formData,
       title: formData.title.trim(),
-      assignedEmployee: formData.assignedEmployee || null,
+      description: formData.description,
+      client: formData.client,
+      priority: formData.priority,
+      status: formData.status,
+      startDate: formData.startDate,
+      endDate: formData.endDate,
     };
+
+    if (!editingProject) {
+      payload.assignedEmployees = formData.assignedEmployee ? [formData.assignedEmployee] : [];
+      payload.assignedEmployee = formData.assignedEmployee || null;
+    } else {
+      const initialEmpId =
+        editingProject.assignedEmployee?._id || editingProject.assignedEmployee || '';
+      if (String(formData.assignedEmployee || '') !== String(initialEmpId || '')) {
+        payload.assignedEmployee = formData.assignedEmployee || null;
+      }
+    }
 
     setIsSubmitting(true);
     try {
@@ -240,20 +264,34 @@ export default function ProjectsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProjects.map((project) => {
             const clientName = project.client?.fullName || project.client?.name || 'Client';
-            const assignedEmp =
-              project.assignedEmployee && typeof project.assignedEmployee === 'object'
-                ? project.assignedEmployee
-                : null;
+            const assignedList =
+              Array.isArray(project.assignedEmployees) && project.assignedEmployees.length > 0
+                ? project.assignedEmployees.filter((e) => e && typeof e === 'object')
+                : project.assignedEmployee && typeof project.assignedEmployee === 'object'
+                ? [project.assignedEmployee]
+                : [];
+            const isHighlighted = highlightedId && String(highlightedId) === String(project._id);
             return (
               <div
                 key={project._id}
-                className="p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-subtle hover:shadow-apple transition-all flex flex-col justify-between"
+                className={`p-5 rounded-2xl bg-[var(--surface)] border shadow-subtle hover:shadow-apple transition-all flex flex-col justify-between ${
+                  isHighlighted
+                    ? 'border-[#FF3C00] ring-2 ring-[#FF3C00]/20'
+                    : 'border-[var(--border)]'
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-semibold text-[#FF3C00] tracking-wide uppercase">
-                      {clientName}
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-[#FF3C00] tracking-wide uppercase">
+                        {clientName}
+                      </span>
+                      {project.sourceRequestId && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          From Request
+                        </span>
+                      )}
+                    </div>
                     <Badge variant={project.status}>{project.status}</Badge>
                   </div>
 
@@ -266,25 +304,58 @@ export default function ProjectsPage() {
                   </p>
 
                   <div className="mt-3 pt-3 border-t border-[var(--border-light)] space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      {assignedEmp ? (
-                        <>
-                          <Avatar name={assignedEmp.name} src={assignedEmp.image} size="xs" />
+                    <div className="flex items-center justify-between gap-2">
+                      {assignedList.length === 1 ? (
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar name={assignedList[0].name} src={assignedList[0].image} size="xs" />
                           <div className="min-w-0">
                             <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                              {assignedEmp.name}
+                              {assignedList[0].name}
                             </p>
                             <p className="text-[11px] text-[var(--text-muted)] truncate">
-                              {assignedEmp.email}
+                              {assignedList[0].email}
                             </p>
                           </div>
-                        </>
+                        </div>
+                      ) : assignedList.length > 1 ? (
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex -space-x-2 flex-shrink-0">
+                            {assignedList.slice(0, 3).map((emp) => (
+                              <Avatar
+                                key={emp._id}
+                                name={emp.name}
+                                src={emp.image}
+                                size="xs"
+                                className="ring-2 ring-[var(--surface)]"
+                              />
+                            ))}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                              {assignedList.length} employees assigned
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate">
+                              {assignedList.map((e) => e.name).join(', ')}
+                            </p>
+                          </div>
+                        </div>
                       ) : (
                         <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                           <User className="w-3.5 h-3.5" />
                           <span>Unassigned</span>
                         </div>
                       )}
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setAssignTarget(project)}
+                        className="gap-1 px-2 py-1 text-[11px] flex-shrink-0"
+                      >
+                        <Users className="w-3 h-3" />
+                        <span>Assign Employees</span>
+                      </Button>
                     </div>
 
                     <div>
@@ -305,9 +376,19 @@ export default function ProjectsPage() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-[var(--border-light)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                    <span>Priority: <strong className="text-[var(--text-primary)]">{project.priority}</strong></span>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <span>
+                        <strong className="text-[var(--text-primary)]">{project.priority}</strong>
+                      </span>
+                    </div>
+                    {project.endDate && (
+                      <span className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                        <Calendar className="w-3 h-3" />
+                        {formatDate(project.endDate)}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -522,6 +603,14 @@ export default function ProjectsPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Assign Employees Modal */}
+      <AssignEmployeesModal
+        isOpen={!!assignTarget}
+        onClose={() => setAssignTarget(null)}
+        project={assignTarget}
+        onUpdated={() => refetch()}
+      />
 
       {/* Delete Confirmation Modal */}
       <Modal

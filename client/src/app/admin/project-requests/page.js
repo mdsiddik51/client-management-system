@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   ClipboardList,
   Eye,
-  Rocket,
+  Users,
   RefreshCw,
   AlertTriangle,
   Calendar,
@@ -22,7 +22,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '@/components/ui/Table';
 import { AdminRequestDetailModal } from '@/components/requests/AdminRequestDetailModal';
-import { ConvertRequestModal } from '@/components/requests/ConvertRequestModal';
+import { AssignEmployeesModal } from '@/components/projects/AssignEmployeesModal';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { PROJECT_CATEGORIES, PROJECT_REQUEST_STATUSES } from '@/lib/projectRequests';
 
@@ -33,7 +33,7 @@ export default function AdminProjectRequestsPage() {
   const [sortOrder, setSortOrder] = useState('newest');
 
   const [selectedRequest, setSelectedRequest] = useState(null);
-  const [convertTarget, setConvertTarget] = useState(null);
+  const [assignProjectTarget, setAssignProjectTarget] = useState(null);
 
   const { data: res, loading, error, refetch } = useApi('/api/project-requests', {
     params: {
@@ -56,10 +56,9 @@ export default function AdminProjectRequestsPage() {
     refetch();
   };
 
-  const handleConverted = (result) => {
-    const updatedReq = result?.request;
-    if (updatedReq?._id && selectedRequest?._id === updatedReq._id) {
-      setSelectedRequest(updatedReq);
+  const handleEmployeesAssigned = (updatedProject) => {
+    if (selectedRequest && updatedProject?._id && selectedRequest.projectId?._id === updatedProject._id) {
+      setSelectedRequest((prev) => (prev ? { ...prev, projectId: updatedProject } : prev));
     }
     refetch();
   };
@@ -73,7 +72,7 @@ export default function AdminProjectRequestsPage() {
             Project Requests
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Review incoming client proposals, request clarifications, and convert approved requests into active projects.
+            Review incoming client proposals, request clarifications, approve projects, and assign employees.
           </p>
         </div>
 
@@ -200,12 +199,12 @@ export default function AdminProjectRequestsPage() {
                         </div>
                         {converted && (
                           <Link
-                            href="/admin/projects"
+                            href={`/admin/projects?projectId=${req.projectId._id}`}
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline mt-0.5"
                           >
                             <FolderKanban className="w-3 h-3" />
-                            <span>Converted: {req.projectId.title}</span>
+                            <span>Project: {req.projectId.title}</span>
                           </Link>
                         )}
                       </TableCell>
@@ -243,14 +242,19 @@ export default function AdminProjectRequestsPage() {
                             <Eye className="w-3.5 h-3.5" />
                             <span>Review</span>
                           </Button>
-                          {req.status === 'Approved' && !req.projectId && (
+                          {converted && (
                             <Button
                               size="sm"
-                              onClick={() => setConvertTarget(req)}
+                              onClick={() =>
+                                setAssignProjectTarget({
+                                  ...req.projectId,
+                                  client: clientObj,
+                                })
+                              }
                               className="gap-1 px-2.5 py-1 text-xs"
                             >
-                              <Rocket className="w-3.5 h-3.5" />
-                              <span>Convert</span>
+                              <Users className="w-3.5 h-3.5" />
+                              <span>Assign Employees</span>
                             </Button>
                           )}
                         </div>
@@ -311,7 +315,7 @@ export default function AdminProjectRequestsPage() {
 
                   {converted && (
                     <Link
-                      href="/admin/projects"
+                      href={`/admin/projects?projectId=${req.projectId._id}`}
                       className="flex items-center gap-1.5 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-xs text-emerald-700 dark:text-emerald-300 font-medium"
                     >
                       <FolderKanban className="w-3.5 h-3.5 flex-shrink-0" />
@@ -332,14 +336,19 @@ export default function AdminProjectRequestsPage() {
                       >
                         Review
                       </Button>
-                      {req.status === 'Approved' && !req.projectId && (
+                      {converted && (
                         <Button
                           size="sm"
-                          onClick={() => setConvertTarget(req)}
+                          onClick={() =>
+                            setAssignProjectTarget({
+                              ...req.projectId,
+                              client: clientObj,
+                            })
+                          }
                           className="text-xs px-2.5 py-1 gap-1"
                         >
-                          <Rocket className="w-3 h-3" />
-                          <span>Convert</span>
+                          <Users className="w-3 h-3" />
+                          <span>Assign</span>
                         </Button>
                       )}
                     </div>
@@ -357,18 +366,17 @@ export default function AdminProjectRequestsPage() {
         onClose={() => setSelectedRequest(null)}
         request={selectedRequest}
         onUpdated={handleRequestUpdated}
-        onOpenConvert={(req) => {
-          setSelectedRequest(null);
-          setConvertTarget(req);
+        onOpenAssignEmployees={(proj) => {
+          setAssignProjectTarget(proj);
         }}
       />
 
-      {/* Convert Approved Request to Project Modal */}
-      <ConvertRequestModal
-        isOpen={!!convertTarget}
-        onClose={() => setConvertTarget(null)}
-        request={convertTarget}
-        onConverted={handleConverted}
+      {/* Assign Employees Modal for Linked Project */}
+      <AssignEmployeesModal
+        isOpen={!!assignProjectTarget}
+        onClose={() => setAssignProjectTarget(null)}
+        project={assignProjectTarget}
+        onUpdated={handleEmployeesAssigned}
       />
     </div>
   );

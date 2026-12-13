@@ -116,7 +116,7 @@ export function ClientRequestDetailModal({
             <Badge variant={request.status}>{request.status}</Badge>
           </div>
 
-          {/* Converted Project Banner */}
+          {/* Approved Project Banner */}
           {convertedProject && (
             <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3">
@@ -125,14 +125,18 @@ export function ClientRequestDetailModal({
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                    Converted to Active Project
+                    Approved Active Project
                   </p>
                   <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-0.5">
-                    Project: <strong>{convertedProject.title}</strong> ({convertedProject.status})
+                    Project: <strong>{convertedProject.title}</strong> ({convertedProject.status}
+                    {typeof convertedProject.progress === 'number'
+                      ? ` · ${convertedProject.progress}% complete`
+                      : ''}
+                    )
                   </p>
                 </div>
               </div>
-              <Link href="/client/projects" onClick={onClose}>
+              <Link href={`/client/projects?projectId=${convertedProject._id}`} onClick={onClose}>
                 <Button size="sm" variant="secondary" className="gap-1.5">
                   <span>View in My Projects</span>
                   <ArrowRight className="w-3.5 h-3.5" />

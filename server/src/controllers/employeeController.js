@@ -5,6 +5,7 @@ import Activity from '../models/Activity.js';
 import Notification from '../models/Notification.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { escapeRegex } from '../utils/regex.js';
+import { getProjectAssignedEmployeeIds } from '../utils/projectHelpers.js';
 
 const getAssigneeObjectId = (userId) =>
   mongoose.Types.ObjectId.isValid(userId) ? new mongoose.Types.ObjectId(userId) : userId;
@@ -41,14 +42,15 @@ export const getEmployeeDashboard = async (req, res, next) => {
       Task.find({ assignedTo: assigneeId })
         .populate({
           path: 'project',
-          select: 'title status priority startDate endDate client assignedEmployee',
+          select: 'title status priority startDate endDate client assignedEmployee assignedEmployees',
           populate: { path: 'client', select: 'fullName company' },
         })
         .populate('assignedBy', 'name email')
         .sort({ dueDate: 1, createdAt: -1 }),
-      Project.find({ assignedEmployee: assigneeId })
-        .select('title description status priority startDate endDate client assignedEmployee')
+      Project.find({ $or: [{ assignedEmployees: assigneeId }, { assignedEmployee: assigneeId }] })
+        .select('title description status priority startDate endDate client assignedEmployee assignedEmployees category')
         .populate('client', 'fullName company')
+        .populate('assignedEmployees', 'name email image jobTitle department')
         .sort({ endDate: 1, createdAt: -1 }),
       Notification.countDocuments({ userId: String(req.user.id), isRead: false }),
       Notification.find({ userId: String(req.user.id) }).sort({ createdAt: -1 }).limit(5),
@@ -71,11 +73,13 @@ export const getEmployeeDashboard = async (req, res, next) => {
         _id: p._id,
         title: p.title,
         description: p.description,
+        category: p.category || '',
         status: p.status,
         priority: p.priority,
         startDate: p.startDate,
         endDate: p.endDate,
         client: p.client || null,
+        assignedEmployees: p.assignedEmployees || [],
         isDirectAssignment: true,
         assignedTasksCount: 0,
         completedTasksCount: 0,
@@ -96,8 +100,7 @@ export const getEmployeeDashboard = async (req, res, next) => {
             startDate: t.project.startDate,
             endDate: t.project.endDate,
             client: t.project.client || null,
-            isDirectAssignment:
-              t.project.assignedEmployee && String(t.project.assignedEmployee) === String(req.user.id),
+            isDirectAssignment: getProjectAssignedEmployeeIds(t.project).includes(String(req.user.id)),
             assignedTasksCount: 0,
             completedTasksCount: 0,
             progress: 0,
@@ -295,7 +298,9 @@ export const getEmployeeProjects = async (req, res, next) => {
   try {
     const assigneeId = getAssigneeObjectId(req.user.id);
     const [assignedProjects, myTasks] = await Promise.all([
-      Project.find({ assignedEmployee: assigneeId }).select('_id').lean(),
+      Project.find({ $or: [{ assignedEmployees: assigneeId }, { assignedEmployee: assigneeId }] })
+        .select('_id')
+        .lean(),
       Task.find({ assignedTo: assigneeId })
         .select('title status priority dueDate project assignedTo')
         .sort({ dueDate: 1, createdAt: -1 })
@@ -324,9 +329,12 @@ export const getEmployeeProjects = async (req, res, next) => {
     }
 
     const projects = await Project.find({ $and: projectConditions })
-      .select('title description client assignedEmployee startDate endDate priority status tags createdAt updatedAt')
+      .select(
+        'title description category requirements client assignedEmployee assignedEmployees startDate endDate priority status tags createdAt updatedAt'
+      )
       .populate('client', 'fullName company')
       .populate('assignedEmployee', 'name email image jobTitle department')
+      .populate('assignedEmployees', 'name email image jobTitle department')
       .sort({ endDate: 1, createdAt: -1 })
       .lean();
 
@@ -407,17 +415,18 @@ export const getEmployeeProject = async (req, res, next) => {
     }
 
     const project = await Project.findById(req.params.id)
-      .select('title description client assignedEmployee startDate endDate priority status tags createdAt updatedAt')
+      .select(
+        'title description category requirements client assignedEmployee assignedEmployees startDate endDate priority status tags createdAt updatedAt'
+      )
       .populate('client', 'fullName company')
       .populate('assignedEmployee', 'name email image jobTitle department')
+      .populate('assignedEmployees', 'name email image jobTitle department')
       .lean();
 
     if (!project) return errorResponse(res, 'Project not found', 404);
 
     const assigneeId = getAssigneeObjectId(req.user.id);
-    const isProjectAssignee =
-      project.assignedEmployee &&
-      String(project.assignedEmployee._id || project.assignedEmployee) === String(req.user.id);
+    const isProjectAssignee = getProjectAssignedEmployeeIds(project).includes(String(req.user.id));
 
     const taskFilter = isProjectAssignee
       ? { project: req.params.id }

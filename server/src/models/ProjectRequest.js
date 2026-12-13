@@ -129,7 +129,6 @@ const projectRequestSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Project',
       default: null,
-      index: true,
     },
     convertedAt: {
       type: Date,
@@ -146,6 +145,10 @@ const projectRequestSchema = new mongoose.Schema(
 
 projectRequestSchema.index({ clientId: 1, createdAt: -1 });
 projectRequestSchema.index({ status: 1, category: 1, createdAt: -1 });
+projectRequestSchema.index(
+  { projectId: 1 },
+  { unique: true, partialFilterExpression: { projectId: { $type: 'objectId' } } }
+);
 
 const ProjectRequest =
   mongoose.models.ProjectRequest || mongoose.model('ProjectRequest', projectRequestSchema);

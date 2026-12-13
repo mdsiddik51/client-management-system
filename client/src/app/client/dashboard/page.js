@@ -192,21 +192,30 @@ export default function ClientDashboardPage() {
               <p className="text-sm text-[var(--text-muted)] py-6 text-center">No projects assigned yet.</p>
             ) : (
               projects.slice(0, 3).map((p) => (
-                <div
+                <Link
                   key={p._id}
-                  className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)] flex items-center justify-between"
+                  href={`/client/projects?projectId=${p._id}`}
+                  className="block p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)] hover:border-[#FF3C00]/40 transition-all space-y-2"
                 >
-                  <div className="min-w-0 pr-3">
-                    <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
-                      {p.title}
-                    </h4>
-                    <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5" />
-                      Target: {formatDate(p.endDate)}
-                    </p>
+                  <div className="flex items-center justify-between">
+                    <div className="min-w-0 pr-3">
+                      <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                        {p.title}
+                      </h4>
+                      <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5" />
+                        Target: {formatDate(p.endDate)}
+                      </p>
+                    </div>
+                    <Badge variant={p.status}>{p.status}</Badge>
                   </div>
-                  <Badge variant={p.status}>{p.status}</Badge>
-                </div>
+                  <div className="w-full h-1.5 rounded-full bg-[var(--surface-muted)] overflow-hidden">
+                    <div
+                      className="h-full bg-[#FF3C00] rounded-full transition-all duration-300"
+                      style={{ width: `${typeof p.progress === 'number' ? p.progress : p.status === 'Completed' ? 100 : 0}%` }}
+                    />
+                  </div>
+                </Link>
               ))
             )}
           </CardContent>

@@ -9,11 +9,13 @@ import {
   EMPLOYEE_POPULATE_FIELDS,
   validateDateRange,
   validateAssignedEmployee,
+  validateAssignedEmployees,
   resolveClientForUser,
   notifyUser,
   notifyAllAdmins,
   logSystemActivity,
 } from '../utils/projectHelpers.js';
+import Task from '../models/Task.js';
 
 const ALLOWED_PROJECT_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 const ALLOWED_PROJECT_STATUSES = ['Planning', 'Active', 'On Hold', 'Completed', 'Cancelled'];
@@ -52,6 +54,60 @@ const sanitizeAttachments = (attachments) => {
     });
   }
   return { provided: true, value: clean };
+};
+
+const PROJECT_POPULATE_SPEC = {
+  path: 'projectId',
+  select: 'title status priority startDate endDate budget category assignedEmployee assignedEmployees',
+  populate: [
+    { path: 'assignedEmployee', select: EMPLOYEE_POPULATE_FIELDS },
+    { path: 'assignedEmployees', select: EMPLOYEE_POPULATE_FIELDS },
+  ],
+};
+
+const attachLinkedProjectProgress = async (items) => {
+  const list = Array.isArray(items) ? items : [items];
+  const projectIds = [];
+  for (const item of list) {
+    if (item?.projectId && typeof item.projectId === 'object' && item.projectId._id) {
+      projectIds.push(item.projectId._id);
+    }
+  }
+  if (projectIds.length === 0) return list;
+
+  const stats = await Task.aggregate([
+    { $match: { project: { $in: projectIds } } },
+    {
+      $group: {
+        _id: '$project',
+        taskCount: { $sum: 1 },
+        completedTaskCount: { $sum: { $cond: [{ $eq: ['$status', 'Done'] }, 1, 0] } },
+      },
+    },
+  ]);
+  const statsMap = new Map(stats.map((s) => [String(s._id), s]));
+
+  return list.map((item) => {
+    const obj = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+    if (obj.projectId && typeof obj.projectId === 'object' && obj.projectId._id) {
+      const s = statsMap.get(String(obj.projectId._id));
+      const taskCount = s?.taskCount || 0;
+      const completedTaskCount = s?.completedTaskCount || 0;
+      const progress =
+        taskCount > 0
+          ? Math.round((completedTaskCount / taskCount) * 100)
+          : obj.projectId.status === 'Completed'
+          ? 100
+          : 0;
+      obj.projectId = {
+        ...obj.projectId,
+        taskCount,
+        completedTaskCount,
+        progress,
+      };
+    }
+    return obj;
+  });
 };
 
 const stripInternalFields = (doc) => {
@@ -287,7 +343,7 @@ export const getProjectRequests = async (req, res, next) => {
     const [docs, total, statusCountsAgg] = await Promise.all([
       ProjectRequest.find(filter)
         .populate('clientId', 'fullName email company phone status')
-        .populate('projectId', 'title status priority startDate endDate')
+        .populate(PROJECT_POPULATE_SPEC)
         .sort({ createdAt: sortDir })
         .skip(skip)
         .limit(limit),
@@ -299,9 +355,10 @@ export const getProjectRequests = async (req, res, next) => {
 
     let resultData;
     if (role === 'CLIENT') {
-      resultData = docs.map(stripInternalFields);
+      resultData = await attachLinkedProjectProgress(docs.map(stripInternalFields));
     } else {
-      resultData = await enrichReviewers(docs);
+      const withReviewers = await enrichReviewers(docs);
+      resultData = await attachLinkedProjectProgress(withReviewers);
     }
 
     const counts = {};
@@ -329,7 +386,7 @@ export const getProjectRequest = async (req, res, next) => {
 
     const doc = await ProjectRequest.findById(req.params.id)
       .populate('clientId', 'fullName email company phone status userId')
-      .populate('projectId', 'title status priority startDate endDate');
+      .populate(PROJECT_POPULATE_SPEC);
 
     if (!doc) {
       return errorResponse(res, 'Project request not found', 404);
@@ -341,11 +398,13 @@ export const getProjectRequest = async (req, res, next) => {
       if (!isRequestOwner(doc, req.user, clientRecord)) {
         return errorResponse(res, 'Forbidden – you can only access your own project requests', 403);
       }
-      return successResponse(res, stripInternalFields(doc));
+      const [enrichedClientDoc] = await attachLinkedProjectProgress([stripInternalFields(doc)]);
+      return successResponse(res, enrichedClientDoc);
     }
 
     const [enriched] = await enrichReviewers([doc]);
-    return successResponse(res, enriched);
+    const [enrichedWithProgress] = await attachLinkedProjectProgress([enriched]);
+    return successResponse(res, enrichedWithProgress);
   } catch (err) {
     next(err);
   }
@@ -526,6 +585,289 @@ export const deleteProjectRequest = async (req, res, next) => {
   }
 };
 
+const buildCombinedRequirements = (requestDoc) =>
+  [
+    requestDoc.goals ? `Goals:\n${requestDoc.goals}` : '',
+    requestDoc.requiredFeatures ? `Required Features:\n${requestDoc.requiredFeatures}` : '',
+    requestDoc.additionalRequirements
+      ? `Additional Requirements:\n${requestDoc.additionalRequirements}`
+      : '',
+    requestDoc.clientAdditionalInfo
+      ? `Client Follow-up Info:\n${requestDoc.clientAdditionalInfo}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+const populateRequestAndProject = async (requestDoc, projectDoc) => {
+  await requestDoc.populate([
+    { path: 'clientId', select: 'fullName email company phone status' },
+    PROJECT_POPULATE_SPEC,
+  ]);
+  if (projectDoc) {
+    await projectDoc.populate([
+      { path: 'client', select: 'fullName email company' },
+      { path: 'assignedEmployee', select: EMPLOYEE_POPULATE_FIELDS },
+      { path: 'assignedEmployees', select: EMPLOYEE_POPULATE_FIELDS },
+    ]);
+  }
+  const [enrichedReq] = await enrichReviewers([requestDoc]);
+  const [withProgressReq] = await attachLinkedProjectProgress([enrichedReq]);
+  return { request: withProgressReq, project: projectDoc };
+};
+
+/**
+ * Atomically approves a ProjectRequest and creates (or reuses) its single Project record.
+ * Idempotent across retries, double-clicks, and concurrent requests.
+ */
+const approveAndEnsureProject = async ({ requestDoc, adminUser, body = {} }) => {
+  const trimmedFeedback =
+    body.adminFeedback !== undefined ? sanitizeString(body.adminFeedback) : undefined;
+  const trimmedNotes =
+    body.internalNotes !== undefined ? sanitizeString(body.internalNotes) : undefined;
+  const now = new Date();
+
+  // Case 1: Request already linked to a project — reuse idempotently
+  if (requestDoc.projectId) {
+    const existingProject = await Project.findById(requestDoc.projectId);
+    if (!existingProject) {
+      return {
+        error: {
+          status: 404,
+          message: 'Linked project record could not be found.',
+        },
+      };
+    }
+
+    let modified = false;
+    if (requestDoc.status !== 'Approved') {
+      requestDoc.status = 'Approved';
+      modified = true;
+    }
+    if (trimmedFeedback !== undefined && requestDoc.adminFeedback !== trimmedFeedback) {
+      requestDoc.adminFeedback = trimmedFeedback;
+      modified = true;
+    }
+    if (trimmedNotes !== undefined && requestDoc.internalNotes !== trimmedNotes) {
+      requestDoc.internalNotes = trimmedNotes;
+      modified = true;
+    }
+    if (modified) {
+      requestDoc.reviewedBy = String(adminUser.id);
+      requestDoc.reviewedAt = now;
+      await requestDoc.save();
+    }
+
+    const populated = await populateRequestAndProject(requestDoc, existingProject);
+    return { ...populated, created: false, alreadyConverted: true };
+  }
+
+  // Resolve and verify client exists before creating or approving
+  const clientIdRaw = body.client || (requestDoc.clientId ? String(requestDoc.clientId) : '');
+  let existingClient = null;
+  if (clientIdRaw && OBJECT_ID_REGEX.test(String(clientIdRaw).trim())) {
+    existingClient = await Client.findById(String(clientIdRaw).trim());
+  }
+  if (!existingClient && requestDoc.userId) {
+    existingClient = await Client.findOne({ userId: String(requestDoc.userId) });
+  }
+  if (!existingClient) {
+    return {
+      error: {
+        status: 404,
+        message: 'Associated client record does not exist. Cannot approve without a valid client.',
+      },
+    };
+  }
+
+  // Case 2: Check if a Project already exists for this request (partial-failure recovery)
+  let project = await Project.findOne({ sourceRequestId: requestDoc._id });
+  let projectCreatedNow = false;
+
+  if (!project) {
+    const title = sanitizeString(body.title ?? requestDoc.projectTitle);
+    if (!title) {
+      return { error: { status: 400, message: 'Project title is required.' } };
+    }
+
+    const dateCheck = validateDateRange(
+      body.startDate !== undefined ? body.startDate : requestDoc.preferredStartDate,
+      body.endDate !== undefined ? body.endDate : requestDoc.expectedDeadline,
+      {
+        startLabel: 'start',
+        endLabel: 'end',
+        errorMessage: 'Target end date cannot be earlier than start date.',
+      }
+    );
+    if (!dateCheck.valid) {
+      return { error: { status: 400, message: dateCheck.message } };
+    }
+
+    const budgetCheck = parseOptionalBudget(
+      body.budget !== undefined ? body.budget : requestDoc.estimatedBudget
+    );
+    if (budgetCheck.error) {
+      return { error: { status: 400, message: budgetCheck.error } };
+    }
+
+    const priority = body.priority || 'Medium';
+    if (!ALLOWED_PROJECT_PRIORITIES.includes(priority)) {
+      return { error: { status: 400, message: 'Invalid project priority.' } };
+    }
+
+    const status = body.status || 'Planning';
+    if (!ALLOWED_PROJECT_STATUSES.includes(status)) {
+      return { error: { status: 400, message: 'Invalid project status.' } };
+    }
+
+    let employeeIds = [];
+    if (body.assignedEmployees !== undefined) {
+      const employeesCheck = await validateAssignedEmployees(body.assignedEmployees);
+      if (!employeesCheck.valid) {
+        return { error: { status: employeesCheck.status, message: employeesCheck.message } };
+      }
+      employeeIds = employeesCheck.employeeIds;
+    } else if (body.assignedEmployee !== undefined) {
+      const employeeCheck = await validateAssignedEmployee(body.assignedEmployee);
+      if (!employeeCheck.valid) {
+        return { error: { status: employeeCheck.status, message: employeeCheck.message } };
+      }
+      if (employeeCheck.employeeId) employeeIds = [employeeCheck.employeeId];
+    }
+
+    const requirements =
+      body.requirements !== undefined
+        ? sanitizeString(body.requirements)
+        : buildCombinedRequirements(requestDoc);
+
+    const insertPayload = {
+      title,
+      description: sanitizeString(
+        body.description !== undefined ? body.description : requestDoc.description
+      ),
+      client: existingClient._id,
+      assignedEmployee: employeeIds[0] || null,
+      assignedEmployees: employeeIds,
+      startDate: dateCheck.startDate ?? null,
+      endDate: dateCheck.endDate ?? null,
+      priority,
+      status,
+      budget: budgetCheck.provided ? budgetCheck.value : null,
+      category: sanitizeString(body.category ?? requestDoc.category),
+      requirements,
+      attachments: requestDoc.attachments || [],
+      sourceRequestId: requestDoc._id,
+      tags: requestDoc.category ? [requestDoc.category] : [],
+    };
+
+    try {
+      const existingBefore = await Project.findOne({ sourceRequestId: requestDoc._id });
+      if (existingBefore) {
+        project = existingBefore;
+      } else {
+        project = await Project.findOneAndUpdate(
+          { sourceRequestId: requestDoc._id },
+          { $setOnInsert: insertPayload },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+        projectCreatedNow = true;
+      }
+    } catch (err) {
+      if (err?.code === 11000) {
+        project = await Project.findOne({ sourceRequestId: requestDoc._id });
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  if (!project) {
+    return { error: { status: 500, message: 'Could not create or resolve project for request.' } };
+  }
+
+  // Atomically link request -> project only if projectId is still null
+  const updateSet = {
+    status: 'Approved',
+    projectId: project._id,
+    reviewedBy: String(adminUser.id),
+    reviewedAt: now,
+    convertedAt: requestDoc.convertedAt || now,
+    convertedBy: requestDoc.convertedBy || String(adminUser.id),
+    ...(trimmedFeedback !== undefined ? { adminFeedback: trimmedFeedback } : {}),
+    ...(trimmedNotes !== undefined ? { internalNotes: trimmedNotes } : {}),
+  };
+
+  let updatedRequest = await ProjectRequest.findOneAndUpdate(
+    { _id: requestDoc._id, projectId: null },
+    { $set: updateSet },
+    { new: true }
+  );
+
+  const wonRace = Boolean(updatedRequest);
+  if (!updatedRequest) {
+    updatedRequest = await ProjectRequest.findById(requestDoc._id);
+  }
+
+  if (wonRace) {
+    await Promise.all([
+      logSystemActivity(
+        'project_request_reviewed',
+        adminUser.id,
+        updatedRequest._id,
+        'ProjectRequest',
+        `Project request "${updatedRequest.projectTitle}" approved and linked to project "${project.title}"`
+      ),
+      ...(projectCreatedNow
+        ? [
+            logSystemActivity(
+              'project_created',
+              adminUser.id,
+              project._id,
+              'Project',
+              `Project "${project.title}" created automatically from approved request`
+            ),
+          ]
+        : []),
+    ]);
+
+    const assignedIds = Array.isArray(project.assignedEmployees) && project.assignedEmployees.length > 0
+      ? project.assignedEmployees
+      : project.assignedEmployee
+      ? [project.assignedEmployee]
+      : [];
+
+    for (const empId of assignedIds) {
+      await notifyUser({
+        userId: empId,
+        title: 'New Project Assigned',
+        message: `You have been assigned to project "${project.title}".`,
+        type: 'info',
+        link: `/employee/projects?projectId=${project._id}`,
+      });
+    }
+
+    const targetClientUserId = await getClientTargetUserId(updatedRequest);
+    if (targetClientUserId) {
+      await notifyUser({
+        userId: targetClientUserId,
+        title: 'Project Request Approved',
+        message: `Great news! Your request "${updatedRequest.projectTitle}" has been approved and is now active as project "${project.title}".${
+          updatedRequest.adminFeedback ? ` Note: ${updatedRequest.adminFeedback}` : ''
+        }`,
+        type: 'success',
+        link: '/client/projects',
+      });
+    }
+  }
+
+  const populated = await populateRequestAndProject(updatedRequest, project);
+  return {
+    ...populated,
+    created: wonRace && projectCreatedNow,
+    alreadyConverted: !wonRace,
+  };
+};
+
 // PATCH /api/project-requests/:id/review  (ADMIN only)
 export const reviewProjectRequest = async (req, res, next) => {
   try {
@@ -543,6 +885,25 @@ export const reviewProjectRequest = async (req, res, next) => {
 
     if (status === undefined && adminFeedback === undefined && internalNotes === undefined) {
       return errorResponse(res, 'No review updates provided.', 400);
+    }
+
+    // Approving automatically creates or reuses the single actual Project
+    if (status === 'Approved') {
+      const result = await approveAndEnsureProject({
+        requestDoc: doc,
+        adminUser: req.user,
+        body: req.body,
+      });
+      if (result.error) {
+        return errorResponse(res, result.error.message, result.error.status);
+      }
+      return successResponse(
+        res,
+        result.request,
+        result.alreadyConverted
+          ? 'Project request is already approved and linked to its project'
+          : 'Project request approved and project is ready for employee assignment'
+      );
     }
 
     if (internalNotes !== undefined) {
@@ -608,7 +969,7 @@ export const reviewProjectRequest = async (req, res, next) => {
     await doc.save();
     await doc.populate([
       { path: 'clientId', select: 'fullName email company phone status' },
-      { path: 'projectId', select: 'title status priority startDate endDate' },
+      PROJECT_POPULATE_SPEC,
     ]);
 
     if (statusChanged || trimmedFeedback !== undefined) {
@@ -630,13 +991,6 @@ export const reviewProjectRequest = async (req, res, next) => {
             title: 'Project Request Under Review',
             message: `Your project request "${doc.projectTitle}" is now being reviewed by our team.`,
             type: 'info',
-          },
-          Approved: {
-            title: 'Project Request Approved',
-            message: `Great news! Your project request "${doc.projectTitle}" has been approved.${
-              doc.adminFeedback ? ` Note: ${doc.adminFeedback}` : ''
-            }`,
-            type: 'success',
           },
           Rejected: {
             title: 'Project Request Declined',
@@ -663,13 +1017,53 @@ export const reviewProjectRequest = async (req, res, next) => {
     }
 
     const [enriched] = await enrichReviewers([doc]);
-    return successResponse(res, enriched, 'Project request updated');
+    const [withProgress] = await attachLinkedProjectProgress([enriched]);
+    return successResponse(res, withProgress, 'Project request updated');
   } catch (err) {
     next(err);
   }
 };
 
-// POST /api/project-requests/:id/convert  (ADMIN only)
+// POST /api/project-requests/:id/approve  (ADMIN only)
+export const approveProjectRequest = async (req, res, next) => {
+  try {
+    if (!OBJECT_ID_REGEX.test(String(req.params.id || ''))) {
+      return errorResponse(res, 'Invalid project request ID', 400);
+    }
+
+    const requestDoc = await ProjectRequest.findById(req.params.id);
+    if (!requestDoc) {
+      return errorResponse(res, 'Project request not found', 404);
+    }
+
+    const result = await approveAndEnsureProject({
+      requestDoc,
+      adminUser: req.user,
+      body: req.body || {},
+    });
+
+    if (result.error) {
+      return errorResponse(res, result.error.message, result.error.status);
+    }
+
+    return successResponse(
+      res,
+      {
+        request: result.request,
+        project: result.project,
+        alreadyConverted: result.alreadyConverted,
+      },
+      result.alreadyConverted
+        ? 'Project request was already approved; existing project reused'
+        : 'Project request approved and project created',
+      200
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/project-requests/:id/convert  (ADMIN only — kept idempotent for backward compatibility)
 export const convertProjectRequest = async (req, res, next) => {
   try {
     if (!OBJECT_ID_REGEX.test(String(req.params.id || ''))) {
@@ -682,11 +1076,17 @@ export const convertProjectRequest = async (req, res, next) => {
     }
 
     if (requestDoc.projectId) {
-      return errorResponse(
-        res,
-        'This project request has already been converted into a project.',
-        409
-      );
+      const existingProject = await Project.findById(requestDoc.projectId);
+      if (existingProject) {
+        const populated = await populateRequestAndProject(requestDoc, existingProject);
+        return successResponse(
+          res,
+          { ...populated, alreadyConverted: true },
+          'This project request is already linked to an existing project.',
+          200
+        );
+      }
+      return errorResponse(res, 'Linked project record could not be found.', 404);
     }
 
     if (requestDoc.status !== 'Approved') {
@@ -697,168 +1097,27 @@ export const convertProjectRequest = async (req, res, next) => {
       );
     }
 
-    const title = sanitizeString(req.body.title ?? requestDoc.projectTitle);
-    if (!title) {
-      return errorResponse(res, 'Project title is required.', 400);
-    }
-
-    const clientIdRaw = req.body.client || (requestDoc.clientId ? String(requestDoc.clientId) : '');
-    if (!clientIdRaw || !OBJECT_ID_REGEX.test(String(clientIdRaw).trim())) {
-      return errorResponse(res, 'Valid client ID is required.', 400);
-    }
-    const existingClient = await Client.findById(String(clientIdRaw).trim());
-    if (!existingClient) {
-      return errorResponse(
-        res,
-        'Associated client record does not exist. Please restore or select a valid client.',
-        404
-      );
-    }
-
-    const dateCheck = validateDateRange(
-      req.body.startDate !== undefined ? req.body.startDate : requestDoc.preferredStartDate,
-      req.body.endDate !== undefined ? req.body.endDate : requestDoc.expectedDeadline,
-      {
-        startLabel: 'start',
-        endLabel: 'end',
-        errorMessage: 'Target end date cannot be earlier than start date.',
-      }
-    );
-    if (!dateCheck.valid) {
-      return errorResponse(res, dateCheck.message, 400);
-    }
-
-    const budgetCheck = parseOptionalBudget(
-      req.body.budget !== undefined ? req.body.budget : requestDoc.estimatedBudget
-    );
-    if (budgetCheck.error) {
-      return errorResponse(res, budgetCheck.error, 400);
-    }
-
-    const priority = req.body.priority || 'Medium';
-    if (!ALLOWED_PROJECT_PRIORITIES.includes(priority)) {
-      return errorResponse(res, 'Invalid project priority.', 400);
-    }
-
-    const status = req.body.status || 'Planning';
-    if (!ALLOWED_PROJECT_STATUSES.includes(status)) {
-      return errorResponse(res, 'Invalid project status.', 400);
-    }
-
-    const employeeCheck = await validateAssignedEmployee(req.body.assignedEmployee);
-    if (!employeeCheck.valid) {
-      return errorResponse(res, employeeCheck.message, employeeCheck.status);
-    }
-
-    const combinedRequirements =
-      req.body.requirements !== undefined
-        ? sanitizeString(req.body.requirements)
-        : [
-            requestDoc.goals ? `Goals:\n${requestDoc.goals}` : '',
-            requestDoc.requiredFeatures ? `Required Features:\n${requestDoc.requiredFeatures}` : '',
-            requestDoc.additionalRequirements
-              ? `Additional Requirements:\n${requestDoc.additionalRequirements}`
-              : '',
-            requestDoc.clientAdditionalInfo
-              ? `Client Follow-up Info:\n${requestDoc.clientAdditionalInfo}`
-              : '',
-          ]
-            .filter(Boolean)
-            .join('\n\n');
-
-    const project = await Project.create({
-      title,
-      description: sanitizeString(
-        req.body.description !== undefined ? req.body.description : requestDoc.description
-      ),
-      client: existingClient._id,
-      assignedEmployee: employeeCheck.employeeId,
-      startDate: dateCheck.startDate ?? null,
-      endDate: dateCheck.endDate ?? null,
-      priority,
-      status,
-      budget: budgetCheck.provided ? budgetCheck.value : null,
-      category: sanitizeString(req.body.category ?? requestDoc.category),
-      requirements: combinedRequirements,
-      attachments: requestDoc.attachments || [],
-      sourceRequestId: requestDoc._id,
-      tags: requestDoc.category ? [requestDoc.category] : [],
+    const result = await approveAndEnsureProject({
+      requestDoc,
+      adminUser: req.user,
+      body: req.body || {},
     });
 
-    // Atomic guard prevents duplicate project creation on concurrent requests
-    const updatedRequest = await ProjectRequest.findOneAndUpdate(
-      { _id: requestDoc._id, projectId: null },
-      {
-        $set: {
-          projectId: project._id,
-          convertedAt: new Date(),
-          convertedBy: String(req.user.id),
-          status: 'Approved',
-        },
-      },
-      { new: true }
-    )
-      .populate('clientId', 'fullName email company phone status')
-      .populate('projectId', 'title status priority startDate endDate');
-
-    if (!updatedRequest) {
-      await Project.findByIdAndDelete(project._id).catch(() => {});
-      return errorResponse(
-        res,
-        'This project request has already been converted into a project.',
-        409
-      );
+    if (result.error) {
+      return errorResponse(res, result.error.message, result.error.status);
     }
 
-    const populatedProject = await project.populate([
-      { path: 'client', select: 'fullName email company' },
-      { path: 'assignedEmployee', select: EMPLOYEE_POPULATE_FIELDS },
-    ]);
-
-    await Promise.all([
-      logSystemActivity(
-        'project_created',
-        req.user.id,
-        project._id,
-        'Project',
-        `Project "${project.title}" created from request`
-      ),
-      logSystemActivity(
-        'project_request_converted',
-        req.user.id,
-        requestDoc._id,
-        'ProjectRequest',
-        `Request "${requestDoc.projectTitle}" converted to project "${project.title}"`
-      ),
-    ]);
-
-    if (employeeCheck.employeeId) {
-      await notifyUser({
-        userId: employeeCheck.employeeId,
-        title: 'New Project Assigned',
-        message: `You have been assigned to project "${project.title}".`,
-        type: 'info',
-        link: `/employee/projects?projectId=${project._id}`,
-      });
-    }
-
-    const targetClientUserId = await getClientTargetUserId(requestDoc);
-    if (targetClientUserId) {
-      await notifyUser({
-        userId: targetClientUserId,
-        title: 'Project Created from Your Request',
-        message: `Your approved request "${requestDoc.projectTitle}" has been converted into active project "${project.title}".`,
-        type: 'success',
-        link: '/client/projects',
-      });
-    }
-
-    const [enrichedRequest] = await enrichReviewers([updatedRequest]);
     return successResponse(
       res,
-      { request: enrichedRequest, project: populatedProject },
-      'Project request converted into project successfully',
-      201
+      {
+        request: result.request,
+        project: result.project,
+        alreadyConverted: result.alreadyConverted,
+      },
+      result.alreadyConverted
+        ? 'Existing project reused for approved request'
+        : 'Project request converted into project successfully',
+      result.created ? 201 : 200
     );
   } catch (err) {
     next(err);

@@ -9,25 +9,34 @@ import {
   AlertTriangle,
   RefreshCw,
   Building2,
+  Users,
 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { useApi } from '@/hooks/useApi';
 import { api } from '@/lib/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { SkeletonCard } from '@/components/ui/Skeleton';
+import { useToast } from '@/components/ui/Toast';
 import { formatDate } from '@/lib/utils';
 
+const TASK_STATUS_OPTIONS = ['Todo', 'In Progress', 'Review', 'Done', 'Cancelled'];
+
 export default function EmployeeProjectsPage() {
+  const { user } = useAuth();
+  const { success: toastSuccess, error: toastError } = useToast();
   const { data: res, loading, error, refetch } = useApi('/api/employee/projects');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedProject, setSelectedProject] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [updatingTaskId, setUpdatingTaskId] = useState(null);
   const handledInitialProjectRef = useRef(false);
 
   const projects = useMemo(() => res?.data || res || [], [res]);
@@ -43,6 +52,27 @@ export default function EmployeeProjectsPage() {
     }
     setLoadingDetail(false);
   }, []);
+
+  const handleTaskStatusChange = async (taskId, newStatus) => {
+    if (!selectedProject) return;
+    setUpdatingTaskId(taskId);
+    const { error: updateErr } = await api.patch(`/api/employee/tasks/${taskId}/status`, {
+      status: newStatus,
+    });
+    if (updateErr) {
+      toastError('Update Failed', updateErr);
+    } else {
+      toastSuccess('Status Updated', `Task updated to "${newStatus}".`);
+      const { data: detailRes, error: detailErr } = await api.get(
+        `/api/employee/projects/${selectedProject._id}`
+      );
+      if (!detailErr && detailRes?.data) {
+        setSelectedProject(detailRes.data);
+      }
+      refetch();
+    }
+    setUpdatingTaskId(null);
+  };
 
   useEffect(() => {
     if (handledInitialProjectRef.current || projects.length === 0 || typeof window === 'undefined') return;
@@ -238,14 +268,45 @@ export default function EmployeeProjectsPage() {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)]">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+            <div className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)] space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Scope &amp; Description
               </p>
-              <p className="text-sm text-[var(--text-primary)] leading-relaxed">
+              <p className="text-sm text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
                 {selectedProject.description || 'No project description provided.'}
               </p>
+              {selectedProject.requirements && (
+                <div className="pt-2 border-t border-[var(--border-light)]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                    Requirements
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">
+                    {selectedProject.requirements}
+                  </p>
+                </div>
+              )}
             </div>
+
+            {Array.isArray(selectedProject.assignedEmployees) &&
+              selectedProject.assignedEmployees.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5 mb-2">
+                    <Users className="w-3.5 h-3.5 text-[#FF3C00]" />
+                    <span>Assigned Team ({selectedProject.assignedEmployees.length})</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedProject.assignedEmployees.map((emp) => (
+                      <div
+                        key={emp._id || emp}
+                        className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs"
+                      >
+                        <Avatar name={emp.name} src={emp.image} size="xs" />
+                        <span className="font-medium text-[var(--text-primary)]">{emp.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)]">
@@ -261,7 +322,7 @@ export default function EmployeeProjectsPage() {
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)]">
-                <span className="text-[var(--text-muted)]">My Completion</span>
+                <span className="text-[var(--text-muted)]">Completion</span>
                 <p className="text-sm font-semibold text-[var(--text-primary)] mt-0.5">
                   {selectedProject.myTaskProgress ?? 0}% ({selectedProject.myCompletedTaskCount || 0}/
                   {selectedProject.myTaskCount || 0})
@@ -279,25 +340,46 @@ export default function EmployeeProjectsPage() {
                 <p className="text-xs text-[var(--text-muted)] py-2">No tasks created for this project yet.</p>
               ) : (
                 <div className="space-y-2 max-h-56 overflow-y-auto">
-                  {selectedProject.myTasks.map((task) => (
-                    <div
-                      key={task._id}
-                      className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)] flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                          {task.title}
-                        </p>
-                        <p className="text-xs text-[var(--text-muted)]">
-                          Due: {formatDate(task.dueDate)}
-                        </p>
+                  {selectedProject.myTasks.map((task) => {
+                    const taskAssigneeId = task.assignedTo?._id || task.assignedTo;
+                    const isMyTask = taskAssigneeId && user?.id && String(taskAssigneeId) === String(user.id);
+                    return (
+                      <div
+                        key={task._id}
+                        className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                            {task.title}
+                          </p>
+                          <p className="text-xs text-[var(--text-muted)]">
+                            Due: {formatDate(task.dueDate)}
+                            {task.assignedTo?.name ? ` · Assigned to: ${task.assignedTo.name}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <Badge variant={task.priority}>{task.priority}</Badge>
+                          {isMyTask ? (
+                            <select
+                              value={task.status}
+                              disabled={updatingTaskId === task._id}
+                              onChange={(e) => handleTaskStatusChange(task._id, e.target.value)}
+                              aria-label={`Update status for ${task.title}`}
+                              className="text-xs px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
+                            >
+                              {TASK_STATUS_OPTIONS.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <Badge variant={task.status}>{task.status}</Badge>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <Badge variant={task.priority}>{task.priority}</Badge>
-                        <Badge variant={task.status}>{task.status}</Badge>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

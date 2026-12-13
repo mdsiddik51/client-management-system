@@ -8,6 +8,7 @@ import {
   updateProjectRequest,
   deleteProjectRequest,
   reviewProjectRequest,
+  approveProjectRequest,
   convertProjectRequest,
 } from '../controllers/projectRequestController.js';
 
@@ -24,8 +25,9 @@ router.get('/:id', authorize('ADMIN', 'CLIENT'), getProjectRequest);
 router.put('/:id', authorize('CLIENT'), updateProjectRequest);
 router.delete('/:id', authorize('ADMIN', 'CLIENT'), deleteProjectRequest);
 
-// Admin review & conversion actions
+// Admin review, approval & conversion actions
 router.patch('/:id/review', authorize('ADMIN'), reviewProjectRequest);
+router.post('/:id/approve', authorize('ADMIN'), approveProjectRequest);
 router.post('/:id/convert', authorize('ADMIN'), convertProjectRequest);
 
 export default router;

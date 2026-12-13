@@ -10,7 +10,7 @@ export function EmployeeSearchSelect({
   label = 'Assign Employee',
   value = null,
   onChange,
-  placeholder = 'Search employee by name...',
+  placeholder = 'Search employee by name or email...',
   disabled = false,
   className,
 }) {

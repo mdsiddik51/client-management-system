@@ -193,7 +193,12 @@ export default function ProjectsPage() {
   };
 
   const filteredProjects = projects.filter((p) => {
-    const matchesSearch = p.title.toLowerCase().includes(search.toLowerCase());
+    const q = search.toLowerCase();
+    const matchesSearch =
+      !q ||
+      p.title.toLowerCase().includes(q) ||
+      (p.client?.fullName || '').toLowerCase().includes(q) ||
+      (p.client?.company || '').toLowerCase().includes(q);
     const matchesStatus = statusFilter ? p.status === statusFilter : true;
     return matchesSearch && matchesStatus;
   });

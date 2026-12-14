@@ -192,7 +192,7 @@ export function AdminRequestDetailModal({
               </h3>
               <p className="text-xs text-[var(--text-muted)] mt-1 flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
-                Submitted {formatDate(request.createdAt)} · Last updated{' '}
+                Submitted {formatDate(request.submittedAt || request.createdAt)} · Last updated{' '}
                 {getRelativeTime(request.updatedAt)}
                 {request.reviewedByUser?.name && (
                   <span>· Reviewed by {request.reviewedByUser.name}</span>
@@ -333,11 +333,17 @@ export function AdminRequestDetailModal({
                 <Calendar className="w-3 h-3" /> Timeline
               </span>
               <p className="text-xs text-[var(--text-primary)] mt-1">
-                Start: <strong>{formatDate(request.preferredStartDate)}</strong>
+                Submitted: <strong>{formatDate(request.submittedAt || request.createdAt)}</strong>
               </p>
               <p className="text-xs text-[var(--text-primary)] mt-0.5">
                 Deadline: <strong>{formatDate(request.expectedDeadline)}</strong>
               </p>
+              {(request.projectId?.startDate || request.preferredStartDate) && (
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {request.projectId?.startDate ? 'Project Start' : 'Legacy Start'}:{' '}
+                  <strong>{formatDate(request.projectId?.startDate || request.preferredStartDate)}</strong>
+                </p>
+              )}
             </div>
           </div>
 

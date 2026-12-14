@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Plus, Search, CheckSquare, Calendar, Edit2, Trash2, CheckCircle2, Clock, User } from 'lucide-react';
+import { Plus, Search, Calendar, Edit2, Trash2, CheckCircle2, Clock } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
+import { Avatar } from '@/components/ui/Avatar';
 import { Modal } from '@/components/ui/Modal';
+import { EmployeeSearchSelect } from '@/components/ui/EmployeeSearchSelect';
+import { ProjectSearchSelect } from '@/components/ui/ProjectSearchSelect';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -29,12 +32,8 @@ export default function TasksPage() {
   const { data: response, loading, refetch } = useApi('/api/tasks', { params: { limit: 100 } });
   const tasks = response?.data || [];
 
-  // Fetch projects for dropdown selector
-  const { data: projectsRes } = useApi('/api/projects', { params: { limit: 100 } });
-  const projects = projectsRes?.data || [];
-
-  // Fetch assignable users (admin team members)
-  const { data: assignableRes, loading: loadingAssignees } = useApi('/api/users/assignable');
+  // Fetch assignable users for filter dropdown
+  const { data: assignableRes } = useApi('/api/users/assignable', { params: { limit: 100 } });
   const assignableUsers = assignableRes?.data || [];
 
   const [formData, setFormData] = useState({
@@ -46,13 +45,19 @@ export default function TasksPage() {
     status: 'Todo',
     dueDate: '',
   });
+  const [selectedProjectObj, setSelectedProjectObj] = useState(null);
+  const [selectedEmployeeObj, setSelectedEmployeeObj] = useState(null);
+  const [formErrors, setFormErrors] = useState({});
 
   const handleOpenCreate = () => {
     setEditingTask(null);
+    setSelectedProjectObj(null);
+    setSelectedEmployeeObj(null);
+    setFormErrors({});
     setFormData({
       title: '',
       description: '',
-      project: projects[0]?._id || '',
+      project: '',
       assignedTo: '',
       priority: 'Medium',
       status: 'Todo',
@@ -63,11 +68,16 @@ export default function TasksPage() {
 
   const handleOpenEdit = (task) => {
     setEditingTask(task);
+    setFormErrors({});
+    const projObj = task.project && typeof task.project === 'object' ? task.project : null;
+    const empObj = task.assignedTo && typeof task.assignedTo === 'object' ? task.assignedTo : null;
+    setSelectedProjectObj(projObj);
+    setSelectedEmployeeObj(empObj);
     setFormData({
       title: task.title || '',
       description: task.description || '',
-      project: task.project?._id || task.project || '',
-      assignedTo: task.assignedTo?._id || task.assignedTo || '',
+      project: projObj?._id || task.project || '',
+      assignedTo: empObj?._id || task.assignedTo || '',
       priority: task.priority || 'Medium',
       status: task.status || 'Todo',
       dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '',
@@ -77,21 +87,36 @@ export default function TasksPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.title || !formData.project) {
-      toastError('Validation', 'Task title and project assignment are required.');
+    if (isSubmitting) return;
+
+    const nextErrors = {};
+    if (!formData.title.trim()) {
+      nextErrors.title = 'Task title is required.';
+    }
+    if (!formData.project) {
+      nextErrors.project = 'Please select an existing project from the dropdown.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      toastError('Validation', nextErrors.title || nextErrors.project);
       return;
     }
 
     setIsSubmitting(true);
     try {
+      const submitPayload = {
+        ...formData,
+        title: formData.title.trim(),
+        assignedTo: formData.assignedTo || null,
+      };
       if (editingTask) {
-        const { error } = await api.put(`/api/tasks/${editingTask._id}`, formData);
+        const { error } = await api.put(`/api/tasks/${editingTask._id}`, submitPayload);
         if (error) throw new Error(error);
         toastSuccess('Updated', `Task updated successfully.`);
       } else {
-        const { error } = await api.post('/api/tasks', formData);
+        const { error } = await api.post('/api/tasks', submitPayload);
         if (error) throw new Error(error);
-        toastSuccess('Created', `Task "${formData.title}" created.`);
+        toastSuccess('Created', `Task "${submitPayload.title}" created.`);
       }
       setIsModalOpen(false);
       refetch();
@@ -128,9 +153,12 @@ export default function TasksPage() {
   };
 
   const filteredTasks = tasks.filter((t) => {
+    const q = search.toLowerCase();
     const matchesSearch =
-      t.title.toLowerCase().includes(search.toLowerCase()) ||
-      (t.description || '').toLowerCase().includes(search.toLowerCase());
+      !q ||
+      t.title.toLowerCase().includes(q) ||
+      (t.description || '').toLowerCase().includes(q) ||
+      (t.project?.title || '').toLowerCase().includes(q);
     const matchesStatus = statusFilter ? t.status === statusFilter : true;
     const assignedId = t.assignedTo?._id || t.assignedTo || '';
     const matchesAssignee =
@@ -229,7 +257,7 @@ export default function TasksPage() {
                   <div className="flex items-center gap-3.5 min-w-0">
                     <button
                       onClick={() => handleToggleStatus(task)}
-                      className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
+                      className={`w-5 h-5 flex-shrink-0 rounded-md border flex items-center justify-center transition-all ${
                         isDone
                           ? 'bg-emerald-600 border-emerald-600 text-white'
                           : 'border-[var(--border)] hover:border-[#FF3C00]'
@@ -250,6 +278,12 @@ export default function TasksPage() {
                       <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                         {task.project?.title || 'General Project'}
                       </p>
+                      {task.assignedTo?.name && (
+                        <div className="mt-1 flex lg:hidden items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                          <Avatar name={task.assignedTo.name} src={task.assignedTo.image} size="xs" />
+                          <span className="truncate">{task.assignedTo.name}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -265,9 +299,17 @@ export default function TasksPage() {
                       </span>
                     )}
                     {/* Assignee */}
-                    <span className="hidden lg:inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                      <User className="w-3.5 h-3.5" />
-                      {task.assignedTo?.name ? task.assignedTo.name : <em>Unassigned</em>}
+                    <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                      {task.assignedTo?.name ? (
+                        <>
+                          <Avatar name={task.assignedTo.name} src={task.assignedTo.image} size="xs" />
+                          <span className="text-[var(--text-secondary)] font-medium">
+                            {task.assignedTo.name}
+                          </span>
+                        </>
+                      ) : (
+                        <em>Unassigned</em>
+                      )}
                     </span>
                     <div className="flex items-center gap-1">
                       <button
@@ -296,34 +338,31 @@ export default function TasksPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingTask ? 'Edit Task' : 'Create New Task'}
+        size="lg"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Input
             label="Task Title *"
             required
             value={formData.title}
-            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+            error={formErrors.title}
+            onChange={(e) => {
+              setFormData({ ...formData, title: e.target.value });
+              if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: '' }));
+            }}
             placeholder="Review contract terms and prepare kickoff deck"
           />
 
-          <div>
-            <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
-              Project *
-            </label>
-            <select
-              required
-              value={formData.project}
-              onChange={(e) => setFormData({ ...formData, project: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
-            >
-              <option value="">Select a Project...</option>
-              {projects.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ProjectSearchSelect
+            label="Project *"
+            value={selectedProjectObj}
+            error={formErrors.project}
+            onChange={(proj) => {
+              setSelectedProjectObj(proj);
+              setFormData((prev) => ({ ...prev, project: proj ? proj._id || proj.id : '' }));
+              if (formErrors.project) setFormErrors((prev) => ({ ...prev, project: '' }));
+            }}
+          />
 
           <div>
             <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
@@ -338,34 +377,16 @@ export default function TasksPage() {
             />
           </div>
 
-          {/* Assign To */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--sidebar-text)] mb-1">
-              Assign To
-            </label>
-            {loadingAssignees ? (
-              <div className="text-xs text-[var(--text-muted)] py-2">Loading team members…</div>
-            ) : (
-              <select
-                value={formData.assignedTo}
-                onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#FF3C00]/20 focus:border-[#FF3C00]"
-              >
-                <option value="">— Unassigned —</option>
-                {assignableUsers.length === 0 ? (
-                  <option disabled>No team members available</option>
-                ) : (
-                  assignableUsers.map((u) => (
-                    <option key={u._id} value={u._id}>
-                      {u.name}{u.jobTitle ? ` — ${u.jobTitle}` : ''} ({u.email})
-                    </option>
-                  ))
-                )}
-              </select>
-            )}
-          </div>
+          <EmployeeSearchSelect
+            label="Assign Employee (Optional)"
+            value={selectedEmployeeObj}
+            onChange={(emp) => {
+              setSelectedEmployeeObj(emp);
+              setFormData((prev) => ({ ...prev, assignedTo: emp ? emp._id || emp.id : '' }));
+            }}
+          />
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Priority
@@ -395,6 +416,7 @@ export default function TasksPage() {
                 <option value="In Progress">In Progress</option>
                 <option value="Review">Review</option>
                 <option value="Done">Done</option>
+                <option value="Cancelled">Cancelled</option>
               </select>
             </div>
           </div>

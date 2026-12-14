@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { Search, X, Check, Loader2, AlertCircle, UserCheck, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Avatar } from '@/components/ui/Avatar';
@@ -55,7 +55,7 @@ export function EmployeeSearchSelect({
     setLoading(true);
     setError(null);
 
-    const qs = trimmed ? `?search=${encodeURIComponent(trimmed)}` : '';
+    const qs = trimmed ? `?limit=100&search=${encodeURIComponent(trimmed)}` : '?limit=100';
     const { data: res, error: apiErr } = await api.get(`/api/users/assignable${qs}`);
 
     if (currentRequestId !== requestIdRef.current) return;
@@ -87,7 +87,7 @@ export function EmployeeSearchSelect({
     return () => clearTimeout(timer);
   }, [query, isOpen, fetchEmployees]);
 
-  // Close dropdown on outside click
+  // Close dropdown on outside click or tap
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
@@ -98,8 +98,8 @@ export function EmployeeSearchSelect({
         }
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, [value]);
 
   const handleOpenSearch = () => {
@@ -166,7 +166,7 @@ export function EmployeeSearchSelect({
   };
 
   const selectedId = value?._id || value?.id || null;
-  const listboxId = 'employee-search-listbox';
+  const listboxId = useId();
 
   return (
     <div ref={containerRef} className={cn('relative w-full', className)}>
@@ -237,7 +237,7 @@ export function EmployeeSearchSelect({
               }}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              aria-label="Search employee by name"
+              aria-label="Search employee by name or email"
               aria-expanded={isOpen}
               aria-controls={isOpen ? listboxId : undefined}
               aria-autocomplete="list"
@@ -302,7 +302,9 @@ export function EmployeeSearchSelect({
                 </div>
               ) : employees.length === 0 ? (
                 <div className="px-4 py-5 text-center text-xs text-[var(--text-muted)]">
-                  No employees found. Try another name.
+                  {query.trim()
+                    ? 'No employees found. Try another name or email.'
+                    : 'No employees available yet.'}
                 </div>
               ) : (
                 <div className="py-1 divide-y divide-[var(--border-light)]">

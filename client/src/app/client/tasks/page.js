@@ -160,7 +160,7 @@ export default function ClientTasksPage() {
                       >
                         <option value="Todo">Todo</option>
                         <option value="In Progress">In Progress</option>
-                        <option value="Review">In Review</option>
+                        <option value="Review">Review</option>
                         <option value="Done">Done</option>
                       </select>
                       <Badge variant={t.status} className="hidden sm:inline-flex">

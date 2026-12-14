@@ -40,11 +40,11 @@ export default function ClientDetailsPage() {
   const [newNote, setNewNote] = useState('');
 
   // Fetch client details
-  const { data: clientRes, loading, refetch } = useApi(`/api/clients/${clientId}`);
+  const { data: clientRes, loading, error: loadError, refetch } = useApi(`/api/clients/${clientId}`);
   const client = clientRes?.data || null;
 
   // Fetch client projects
-  const { data: projectsRes } = useApi('/api/projects', { params: { limit: 100 } });
+  const { data: projectsRes } = useApi('/api/projects', { params: { client: clientId, limit: 100 } });
   const allProjects = projectsRes?.data || [];
   const clientProjects = allProjects.filter(
     (p) => String(p.client?._id || p.client) === String(clientId)
@@ -132,7 +132,9 @@ export default function ClientDetailsPage() {
   if (!client) {
     return (
       <div className="text-center py-16 space-y-4">
-        <p className="text-base text-gray-500">Client record not found.</p>
+        <p className="text-base text-gray-500">
+          {loadError || 'Client record not found.'}
+        </p>
         <Link href="/admin/clients">
           <Button variant="outline">Back to Clients</Button>
         </Link>

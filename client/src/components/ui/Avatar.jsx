@@ -1,3 +1,6 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import { cn, getInitials } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -21,14 +24,27 @@ const sizes = {
 };
 
 export function Avatar({ src, name, size = 'md', className }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
+
   const initials = getInitials(name);
   const color = getColor(name);
   const sizeClass = sizes[size] || sizes.md;
 
-  if (src) {
+  if (src && !imgError) {
     return (
       <div className={cn('relative rounded-full overflow-hidden flex-shrink-0', sizeClass, className)}>
-        <Image src={src} alt={name || 'Avatar'} fill className="object-cover" />
+        <Image
+          src={src}
+          alt={name || 'Avatar'}
+          fill
+          unoptimized
+          onError={() => setImgError(true)}
+          className="object-cover"
+        />
       </div>
     );
   }

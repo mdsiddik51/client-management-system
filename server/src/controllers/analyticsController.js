@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import Client from '../models/Client.js';
 import Project from '../models/Project.js';
+import ProjectRequest from '../models/ProjectRequest.js';
 import Task from '../models/Task.js';
 import Activity from '../models/Activity.js';
 import { successResponse } from '../utils/response.js';
@@ -12,14 +14,18 @@ export const getDashboardStats = async (req, res, next) => {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const userCollection = mongoose.connection.collection('user');
 
     const [
       totalClients,
       activeClients,
+      totalEmployees,
       totalProjects,
+      completedProjects,
       totalTasks,
       completedTasks,
       activeTasks,
+      pendingProjectRequests,
       clientsByStatus,
       projectsByStatus,
       tasksByStatus,
@@ -32,10 +38,13 @@ export const getDashboardStats = async (req, res, next) => {
     ] = await Promise.all([
       Client.countDocuments({}),
       Client.countDocuments({ status: 'Active' }),
+      userCollection.countDocuments({ role: { $regex: /^employee$/i } }),
       Project.countDocuments({}),
+      Project.countDocuments({ status: 'Completed' }),
       Task.countDocuments({}),
       Task.countDocuments({ status: 'Done' }),
       Task.countDocuments({ status: { $in: ['Todo', 'In Progress', 'Review'] } }),
+      ProjectRequest.countDocuments({ status: 'Pending' }),
       Client.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       Project.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       Task.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
@@ -100,10 +109,13 @@ export const getDashboardStats = async (req, res, next) => {
       {
         totalClients,
         activeClients,
+        totalEmployees,
         totalProjects,
+        completedProjects,
         totalTasks,
         completedTasks,
         activeTasks,
+        pendingProjectRequests,
         taskCompletionRate,
         clientsByStatus,
         projectsByStatus,

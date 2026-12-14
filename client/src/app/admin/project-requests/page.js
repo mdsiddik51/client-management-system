@@ -223,7 +223,7 @@ export default function AdminProjectRequestsPage() {
                         {formatCurrency(req.estimatedBudget)}
                       </TableCell>
                       <TableCell className="text-xs text-[var(--text-secondary)]">
-                        {formatDate(req.createdAt)}
+                        {formatDate(req.submittedAt || req.createdAt)}
                       </TableCell>
                       <TableCell className="text-xs text-[var(--text-secondary)]">
                         {formatDate(req.expectedDeadline)}
@@ -325,7 +325,7 @@ export default function AdminProjectRequestsPage() {
 
                   <div className="pt-2 border-t border-[var(--border-light)] flex items-center justify-between gap-2">
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      Submitted {formatDate(req.createdAt)}
+                      Submitted {formatDate(req.submittedAt || req.createdAt)}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Button

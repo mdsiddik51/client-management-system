@@ -109,39 +109,31 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* 4 Stat Cards */}
+      {/* 4 Stat Cards (Real DB Metrics) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Clients"
           value={stats.totalClients ?? 0}
-          change="+12%"
-          trend="up"
           icon={Users2}
-          description="from last month"
+          description={`${stats.newClientsThisMonth ?? 0} new this month · ${stats.activeClients ?? 0} active`}
         />
         <StatCard
-          title="Active Projects"
+          title="Projects"
           value={stats.totalProjects ?? 0}
-          change="+4"
-          trend="up"
           icon={FolderKanban}
-          description="currently in flight"
+          description={`${stats.completedProjects ?? 0} completed · ${stats.pendingProjectRequests ?? 0} pending requests`}
         />
         <StatCard
           title="Open Tasks"
           value={stats.activeTasks ?? 0}
-          change="-2"
-          trend="down"
           icon={CheckSquare}
-          description="pending completion"
+          description={`${stats.completedTasks ?? 0}/${stats.totalTasks ?? 0} done (${stats.taskCompletionRate ?? 0}%)`}
         />
         <StatCard
-          title="New This Month"
-          value={stats.newClientsThisMonth ?? 0}
-          change="+18%"
-          trend="up"
+          title="Team Employees"
+          value={stats.totalEmployees ?? 0}
           icon={Sparkles}
-          description="onboarded recently"
+          description={`${stats.newProjectsThisMonth ?? 0} new projects this month`}
         />
       </div>
 

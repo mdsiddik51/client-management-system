@@ -16,14 +16,15 @@ export function TopBar({ onMenuClick, title }) {
   const router = useRouter();
   const { user, isAdmin, isEmployee } = useAuth();
   
-  // Fetch user notifications and refresh on focus / interval
-  const { data: notificationsData, refetch: refetchNotifications } = useApi('/api/notifications', { immediate: true });
+  // Fetch user notifications only while authenticated
+  const { data: notificationsData, refetch: refetchNotifications } = useApi('/api/notifications', { immediate: !!user });
   const notifications = notificationsData?.data || [];
   const unreadCount = notificationsData?.meta?.unreadCount ?? (
     Array.isArray(notifications) ? notifications.filter((n) => !n.isRead).length : 0
   );
 
   useEffect(() => {
+    if (!user) return;
     const onFocus = () => refetchNotifications();
     const interval = setInterval(() => {
       refetchNotifications();
@@ -33,7 +34,7 @@ export function TopBar({ onMenuClick, title }) {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
     };
-  }, [refetchNotifications]);
+  }, [user, refetchNotifications]);
 
   const handleMarkAsRead = async (n) => {
     if (!n.isRead) {
@@ -108,7 +109,7 @@ export function TopBar({ onMenuClick, title }) {
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllRead}
-                className="text-[11px] font-medium text-[#FF3C00] hover:underline flex items-center gap-1"
+                className="text-[11px] font-medium text-[#FF3C00] hover:underline flex items-center gap-1 whitespace-nowrap shrink-0"
               >
                 <Check className="w-3 h-3" />
                 Mark all read

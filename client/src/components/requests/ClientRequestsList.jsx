@@ -115,7 +115,7 @@ export function ClientRequestsList({
                     </span>
                   </TableCell>
                   <TableCell className="text-xs text-[var(--text-secondary)]">
-                    {formatDate(req.createdAt)}
+                    {formatDate(req.submittedAt || req.createdAt)}
                   </TableCell>
                   <TableCell className="text-xs font-medium text-[var(--text-primary)]">
                     {formatCurrency(req.estimatedBudget)}
@@ -226,7 +226,7 @@ export function ClientRequestsList({
 
               <div className="pt-2 border-t border-[var(--border-light)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                 <span>
-                  Submitted {formatDate(req.createdAt)} · Updated {getRelativeTime(req.updatedAt)}
+                  Submitted {formatDate(req.submittedAt || req.createdAt)} · Updated {getRelativeTime(req.updatedAt)}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {req.status === 'Pending' && !req.projectId && onEdit && (

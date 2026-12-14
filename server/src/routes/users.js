@@ -5,6 +5,7 @@ import {
   listUsers,
   getUser,
   createUser,
+  updateUser,
   updateUserRole,
   deleteUser,
   getProfile,
@@ -27,6 +28,7 @@ router.get('/assignable', authorize('ADMIN'), getAssignableUsers);
 router.get('/', authorize('ADMIN'), listUsers);
 router.post('/', authorize('ADMIN'), createUser);
 router.get('/:id', authorize('ADMIN'), getUser);
+router.patch('/:id', authorize('ADMIN'), updateUser);
 router.patch('/:id/role', authorize('ADMIN'), updateUserRole);
 router.delete('/:id', authorize('ADMIN'), deleteUser);
 

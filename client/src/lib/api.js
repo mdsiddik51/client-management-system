@@ -21,9 +21,13 @@ async function request(method, path, body, isFormData = false) {
       : await res.text();
 
     if (!res.ok) {
+      const fallbackMsg =
+        res.status === 413
+          ? 'Uploaded file exceeds the 4.5MB serverless payload limit. Please choose a smaller file.'
+          : `HTTP ${res.status}: ${res.statusText}`;
       return {
         data: null,
-        error: data?.message || data?.error || `HTTP ${res.status}: ${res.statusText}`,
+        error: data?.message || data?.error || fallbackMsg,
         status: res.status,
       };
     }

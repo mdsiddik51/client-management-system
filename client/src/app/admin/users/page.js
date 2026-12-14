@@ -7,6 +7,7 @@ import {
   Shield,
   UserPlus,
   Briefcase,
+  Edit2,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
@@ -37,6 +38,13 @@ export default function AdminUsersPage() {
     email: '',
     password: '',
     role: 'EMPLOYEE',
+    jobTitle: '',
+    department: '',
+    phone: '',
+  });
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
     jobTitle: '',
     department: '',
     phone: '',
@@ -92,6 +100,40 @@ export default function AdminUsersPage() {
     } else {
       success('Account Created', `${createForm.name} (${createForm.role}) has been created.`);
       setIsCreateOpen(false);
+      fetchUsers();
+    }
+    setSubmitting(false);
+  };
+
+  const handleOpenEdit = (u) => {
+    setEditTarget(u);
+    setEditForm({
+      name: u.name || '',
+      jobTitle: u.jobTitle || '',
+      department: u.department || '',
+      phone: u.phone || '',
+    });
+  };
+
+  const handleEditUser = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    if (!editForm.name.trim()) {
+      toastError('Validation', 'Name cannot be empty.');
+      return;
+    }
+    setSubmitting(true);
+    const { error } = await api.patch(`/api/users/${editTarget._id || editTarget.id}`, {
+      name: editForm.name.trim(),
+      jobTitle: editForm.jobTitle.trim(),
+      department: editForm.department.trim(),
+      phone: editForm.phone.trim(),
+    });
+    if (error) {
+      toastError('Failed to update user', error);
+    } else {
+      success('User Updated', `${editForm.name.trim()} has been updated.`);
+      setEditTarget(null);
       fetchUsers();
     }
     setSubmitting(false);
@@ -241,6 +283,13 @@ export default function AdminUsersPage() {
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
+                          onClick={() => handleOpenEdit(u)}
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[#FF3C00] hover:bg-[#FFF0EA] dark:hover:bg-[#FF3C00]/15 transition-colors"
+                          title="Edit details"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => {
                             setRoleModalTarget(u);
                             setNewRole(roleLabel);
@@ -342,6 +391,51 @@ export default function AdminUsersPage() {
             <Button type="submit" loading={submitting} className="gap-1.5">
               <Briefcase className="w-4 h-4" />
               <span>Create Account</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit User Modal */}
+      <Modal
+        isOpen={!!editTarget}
+        onClose={() => setEditTarget(null)}
+        title="Edit Employee / User Details"
+      >
+        <form onSubmit={handleEditUser} className="space-y-4">
+          <Input
+            label="Full Name *"
+            required
+            value={editForm.name}
+            onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+            placeholder="Alex Morgan"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Job Title"
+              value={editForm.jobTitle}
+              onChange={(e) => setEditForm({ ...editForm, jobTitle: e.target.value })}
+              placeholder="Senior Developer"
+            />
+            <Input
+              label="Department"
+              value={editForm.department}
+              onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
+              placeholder="Engineering"
+            />
+          </div>
+          <Input
+            label="Phone Number"
+            value={editForm.phone}
+            onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+            placeholder="+1 (555) 000-0000"
+          />
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
+            <Button variant="outline" type="button" onClick={() => setEditTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Save Changes
             </Button>
           </div>
         </form>

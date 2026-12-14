@@ -170,7 +170,22 @@ export const getProjects = async (req, res, next) => {
 
     if (typeof req.query.search === 'string' && req.query.search.trim()) {
       const searchRegex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
-      conditions.push({ $or: [{ title: searchRegex }, { description: searchRegex }] });
+      const matchingClients =
+        role === 'ADMIN'
+          ? await Client.find(
+              { $or: [{ fullName: searchRegex }, { company: searchRegex }, { email: searchRegex }] },
+              '_id'
+            )
+          : [];
+      const matchingClientIds = matchingClients.map((c) => c._id);
+      conditions.push({
+        $or: [
+          { title: searchRegex },
+          { description: searchRegex },
+          { category: searchRegex },
+          ...(matchingClientIds.length > 0 ? [{ client: { $in: matchingClientIds } }] : []),
+        ],
+      });
     }
 
     const filter = conditions.length > 0 ? { $and: conditions } : {};

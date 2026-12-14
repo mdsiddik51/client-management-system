@@ -78,6 +78,11 @@ const projectRequestSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    submittedAt: {
+      type: Date,
+      default: Date.now,
+      index: true,
+    },
     expectedDeadline: {
       type: Date,
       default: null,

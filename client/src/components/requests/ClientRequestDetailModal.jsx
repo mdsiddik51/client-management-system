@@ -110,7 +110,7 @@ export function ClientRequestDetailModal({
               </h3>
               <p className="text-xs text-[var(--text-muted)] mt-1 flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
-                Submitted {formatDate(request.createdAt)} · Updated {getRelativeTime(request.updatedAt)}
+                Submitted {formatDate(request.submittedAt || request.createdAt)} · Updated {getRelativeTime(request.updatedAt)}
               </p>
             </div>
             <Badge variant={request.status}>{request.status}</Badge>
@@ -208,15 +208,20 @@ export function ClientRequestDetailModal({
             </div>
             <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)]">
               <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                <Calendar className="w-3 h-3" /> Preferred Start
+                <Calendar className="w-3 h-3" /> Submitted On
               </span>
               <p className="text-sm font-semibold text-[var(--text-primary)] mt-1">
-                {formatDate(request.preferredStartDate)}
+                {formatDate(request.submittedAt || request.createdAt)}
               </p>
+              {request.projectId?.startDate && (
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                  Project Started: <strong>{formatDate(request.projectId.startDate)}</strong>
+                </p>
+              )}
             </div>
             <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-light)]">
               <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                <Calendar className="w-3 h-3" /> Expected Deadline
+                <Calendar className="w-3 h-3" /> Requested Completion
               </span>
               <p className="text-sm font-semibold text-[var(--text-primary)] mt-1">
                 {formatDate(request.expectedDeadline)}

@@ -81,6 +81,10 @@ export default function EmployeeProfilePage() {
       toastError('Invalid File', 'Please upload an image file (PNG, JPG, WebP).');
       return;
     }
+    if (file.size > 5 * 1024 * 1024) {
+      toastError('File Too Large', 'Profile photo must be 5MB or smaller.');
+      return;
+    }
 
     setUploading(true);
     const formData = new FormData();
@@ -95,12 +99,17 @@ export default function EmployeeProfilePage() {
     }
 
     const uploadedUrl = uploadRes?.data?.url || uploadRes?.url;
-    setAvatarUrl(uploadedUrl);
+    if (!uploadedUrl) {
+      toastError('Upload Failed', 'Upload succeeded without returning an image URL.');
+      setUploading(false);
+      return;
+    }
 
     const { error: saveErr } = await api.patch('/api/employee/profile', { image: uploadedUrl });
     if (saveErr) {
       toastError('Profile Update Failed', saveErr);
     } else {
+      setAvatarUrl(uploadedUrl);
       await refetchSession?.();
       success('Avatar Updated', 'Profile photo uploaded successfully.');
     }

@@ -78,7 +78,7 @@ export function ConvertRequestModal({ isOpen, onClose, request, onConverted }) {
         request.estimatedBudget !== null && request.estimatedBudget !== undefined
           ? String(request.estimatedBudget)
           : '',
-      startDate: toDateInput(request.preferredStartDate, true),
+      startDate: toDateInput(request.preferredStartDate || new Date(), true),
       endDate: toDateInput(request.expectedDeadline, false),
       priority: 'Medium',
       status: 'Planning',

@@ -228,3 +228,89 @@ export const logSystemActivity = async (type, userId, targetId, targetModel, des
     await Activity.create({ type, userId, targetId, targetModel, description, metadata });
   } catch (_) {}
 };
+
+/**
+ * Notifies the assigning Admin and the project's Client when an employee updates task status.
+ * Looks up Client internally so sensitive client fields never leak into employee HTTP responses.
+ */
+export const notifyTaskStatusUpdate = async ({ task, project, actorUser, newStatus }) => {
+  if (!task || !actorUser) return;
+  try {
+    const actorId = String(actorUser.id || '');
+    const actorName = actorUser.name || 'Assigned team member';
+    const projectObj = project && typeof project === 'object' ? project : null;
+    const projectId = projectObj?._id || task.project?._id || task.project;
+    let projectTitle = projectObj?.title || '';
+    let clientRef = projectObj?.client?._id || projectObj?.client || null;
+
+    if ((!projectTitle || !clientRef) && projectId) {
+      const ProjectModel = mongoose.models.Project;
+      if (ProjectModel) {
+        const loadedProj = await ProjectModel.findById(projectId).select('title client').lean();
+        if (loadedProj) {
+          projectTitle = projectTitle || loadedProj.title;
+          clientRef = clientRef || loadedProj.client;
+        }
+      }
+    }
+    projectTitle = projectTitle || 'Project';
+
+    const updatedAtLabel =
+      new Date().toLocaleString('en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'UTC',
+      }) + ' UTC';
+    const notifType = newStatus === 'Done' ? 'success' : 'info';
+    const notifiedIds = new Set();
+
+    // 1. Notify assigning Admin (or all admins if assignedBy is missing)
+    const assignedById = task.assignedBy?._id || task.assignedBy;
+    if (assignedById && String(assignedById) !== actorId) {
+      const adminId = String(assignedById);
+      notifiedIds.add(adminId);
+      await notifyUser({
+        userId: adminId,
+        title: 'Task Status Updated',
+        message: `${actorName} updated "${task.title}" on "${projectTitle}" to ${newStatus} (${updatedAtLabel}).`,
+        type: notifType,
+        link: '/admin/tasks',
+      });
+    } else if (!assignedById) {
+      await notifyAllAdmins({
+        title: 'Task Status Updated',
+        message: `${actorName} updated "${task.title}" on "${projectTitle}" to ${newStatus} (${updatedAtLabel}).`,
+        type: notifType,
+        link: '/admin/tasks',
+      });
+    }
+
+    // 2. Notify associated Client
+    if (clientRef) {
+      const clientDoc = await Client.findById(clientRef).select('userId email').lean();
+      let clientUserId = clientDoc?.userId ? String(clientDoc.userId) : null;
+
+      if (!clientUserId && clientDoc?.email) {
+        const col = mongoose.connection.collection('user');
+        const matchedUser = await col.findOne(
+          { email: String(clientDoc.email).toLowerCase() },
+          { projection: { _id: 1, id: 1 } }
+        );
+        if (matchedUser) {
+          clientUserId = String(matchedUser._id || matchedUser.id);
+        }
+      }
+
+      if (clientUserId && clientUserId !== actorId && !notifiedIds.has(clientUserId)) {
+        notifiedIds.add(clientUserId);
+        await notifyUser({
+          userId: clientUserId,
+          title: 'Project Task Updated',
+          message: `${actorName} updated "${task.title}" on project "${projectTitle}" to ${newStatus} (${updatedAtLabel}).`,
+          type: notifType,
+          link: projectId ? `/client/projects?projectId=${projectId}` : '/client/tasks',
+        });
+      }
+    }
+  } catch (_) {}
+};

@@ -6,9 +6,23 @@ import Activity from '../models/Activity.js';
 import Notification from '../models/Notification.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { escapeRegex } from '../utils/regex.js';
+import {
+  OBJECT_ID_REGEX,
+  notifyTaskStatusUpdate,
+  validateAssignedEmployee,
+} from '../utils/projectHelpers.js';
 
-const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
 const ALLOWED_TASK_STATUSES = ['Todo', 'In Progress', 'Review', 'Done', 'Cancelled'];
+
+const TASK_PROJECT_POPULATE = {
+  path: 'project',
+  select: 'title status endDate client assignedEmployee assignedEmployees',
+  populate: [
+    { path: 'client', select: 'fullName company' },
+    { path: 'assignedEmployee', select: 'name email' },
+    { path: 'assignedEmployees', select: 'name email' },
+  ],
+};
 
 const pickTaskFields = (body) => {
   const allowed = ['title', 'description', 'project', 'assignedTo', 'dueDate', 'priority', 'status'];
@@ -40,21 +54,13 @@ const notifyAssignee = async (employeeId, title, message) => {
   } catch (_) {}
 };
 
-// Validate that assignedTo is a real EMPLOYEE user
+// Validate that assignedTo is a real EMPLOYEE user via shared helper
 const validateAssignee = async (assignedTo) => {
-  if (!assignedTo) return { valid: true };
-  if (!mongoose.Types.ObjectId.isValid(assignedTo)) {
-    return { valid: false, message: 'Invalid employee ID format.' };
+  const check = await validateAssignedEmployee(assignedTo);
+  if (!check.valid) {
+    return { valid: false, status: check.status || 400, message: check.message };
   }
-  const col = mongoose.connection.collection('user');
-  const user = await col.findOne({
-    _id: new mongoose.Types.ObjectId(assignedTo),
-    role: { $regex: /^employee$/i },
-  });
-  if (!user) {
-    return { valid: false, message: 'Selected employee does not exist or does not have the EMPLOYEE role.' };
-  }
-  return { valid: true, user };
+  return { valid: true, employeeId: check.employeeId, user: check.user };
 };
 
 // Resolve project IDs for CLIENT role
@@ -119,7 +125,15 @@ export const getTasks = async (req, res, next) => {
 
     const [tasks, total] = await Promise.all([
       Task.find(filter)
-        .populate('project', 'title status endDate')
+        .populate({
+          path: 'project',
+          select: 'title status endDate client assignedEmployee assignedEmployees',
+          populate: [
+            { path: 'client', select: 'fullName company' },
+            { path: 'assignedEmployee', select: 'name email' },
+            { path: 'assignedEmployees', select: 'name email' },
+          ],
+        })
         .populate('assignedTo', 'name email image jobTitle department')
         .populate('assignedBy', 'name email')
         .sort({ createdAt: -1 })
@@ -175,10 +189,12 @@ export const createTask = async (req, res, next) => {
     }
     payload.title = String(payload.title).trim();
 
-    if (!project || !OBJECT_ID_REGEX.test(String(project).trim())) {
+    if (typeof project !== 'string' || !OBJECT_ID_REGEX.test(project.trim())) {
       return errorResponse(res, 'Valid project ID is required.', 400);
     }
-    const existingProject = await Project.findById(project);
+    const projectId = project.trim();
+    payload.project = projectId;
+    const existingProject = await Project.findById(projectId);
     if (!existingProject) {
       return errorResponse(res, 'Selected project does not exist.', 404);
     }
@@ -195,25 +211,27 @@ export const createTask = async (req, res, next) => {
       }
     }
 
-    if (assignedTo) {
+    if (assignedTo !== undefined && assignedTo !== null && assignedTo !== '') {
       const check = await validateAssignee(assignedTo);
-      if (!check.valid) return errorResponse(res, check.message, 400);
+      if (!check.valid) return errorResponse(res, check.message, check.status || 400);
+      payload.assignedTo = check.employeeId;
+    } else {
+      payload.assignedTo = null;
     }
 
     const task = await Task.create({
       ...payload,
-      assignedTo: assignedTo || null,
       assignedBy: req.user.id,
     });
     const populated = await task.populate([
-      { path: 'project', select: 'title' },
+      TASK_PROJECT_POPULATE,
       { path: 'assignedTo', select: 'name email image jobTitle department' },
     ]);
 
     await logActivity('task_created', req.user.id, task._id, `Task ${task.title} created`);
-    if (assignedTo) {
+    if (payload.assignedTo) {
       await notifyAssignee(
-        assignedTo,
+        payload.assignedTo,
         'New Task Assigned',
         `You have been assigned "${task.title}" on project "${existingProject.title}".`
       );
@@ -276,15 +294,12 @@ export const updateTask = async (req, res, next) => {
         { path: 'assignedBy', select: 'name email' },
       ]);
       await logActivity('task_updated', req.user.id, task._id, `Employee updated task status to ${status}`);
-      if (task.assignedBy && String(task.assignedBy) !== String(req.user.id)) {
-        await Notification.create({
-          userId: String(task.assignedBy),
-          title: 'Task Status Updated',
-          message: `${req.user.name || 'An employee'} updated "${task.title}" to ${status}.`,
-          type: status === 'Done' ? 'success' : 'info',
-          link: '/admin/tasks',
-        }).catch(() => {});
-      }
+      await notifyTaskStatusUpdate({
+        task: populated,
+        project: populated.project,
+        actorUser: req.user,
+        newStatus: status,
+      });
       return successResponse(res, populated, 'Task status updated');
     }
 
@@ -301,10 +316,11 @@ export const updateTask = async (req, res, next) => {
     }
 
     if (project !== undefined) {
-      if (!project || !OBJECT_ID_REGEX.test(String(project).trim())) {
+      if (typeof project !== 'string' || !OBJECT_ID_REGEX.test(project.trim())) {
         return errorResponse(res, 'Valid project ID is required.', 400);
       }
-      const existingProject = await Project.findById(project);
+      payload.project = project.trim();
+      const existingProject = await Project.findById(payload.project);
       if (!existingProject) {
         return errorResponse(res, 'Selected project does not exist.', 404);
       }
@@ -323,18 +339,20 @@ export const updateTask = async (req, res, next) => {
     }
 
     if (assignedTo !== undefined) {
-      if (assignedTo) {
+      if (assignedTo !== null && assignedTo !== '') {
         const check = await validateAssignee(assignedTo);
-        if (!check.valid) return errorResponse(res, check.message, 400);
+        if (!check.valid) return errorResponse(res, check.message, check.status || 400);
+        payload.assignedTo = check.employeeId;
+      } else {
+        payload.assignedTo = null;
       }
-      payload.assignedTo = assignedTo || null;
     }
 
     const updated = await Task.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     }).populate([
-      { path: 'project', select: 'title' },
+      TASK_PROJECT_POPULATE,
       { path: 'assignedTo', select: 'name email image jobTitle department' },
     ]);
 

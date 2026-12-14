@@ -2,7 +2,7 @@ import Client from '../models/Client.js';
 import Activity from '../models/Activity.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { escapeRegex } from '../utils/regex.js';
-import { OBJECT_ID_REGEX } from '../utils/projectHelpers.js';
+import { OBJECT_ID_REGEX, resolveClientForUser } from '../utils/projectHelpers.js';
 
 const ALLOWED_CLIENT_STATUSES = ['Lead', 'Active', 'Inactive'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -45,6 +45,7 @@ export const getClients = async (req, res, next) => {
     const conditions = [];
 
     if (role === 'CLIENT') {
+      await resolveClientForUser(req.user, { createIfMissing: true });
       conditions.push({
         $or: [
           { userId: req.user.id },

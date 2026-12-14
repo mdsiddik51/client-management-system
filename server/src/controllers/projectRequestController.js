@@ -222,16 +222,45 @@ const validateClientPayload = (body, existingDoc = null) => {
   if (budgetCheck.error) return { error: budgetCheck.error };
   if (budgetCheck.provided) payload.estimatedBudget = budgetCheck.value;
 
-  const dateCheck = validateDateRange(body.preferredStartDate, body.expectedDeadline, {
-    existingStart: existingDoc?.preferredStartDate || null,
+  if (
+    (body.preferredStartDate !== undefined && body.preferredStartDate !== null && body.preferredStartDate !== '') ||
+    (body.startDate !== undefined && body.startDate !== null && body.startDate !== '')
+  ) {
+    return {
+      error: 'Clients cannot specify a project start date. The system sets the start date automatically upon approval.',
+    };
+  }
+
+  const deadlineCheck = validateDateRange(null, body.expectedDeadline, {
     existingEnd: existingDoc?.expectedDeadline || null,
-    startLabel: 'preferred start',
-    endLabel: 'expected deadline',
-    errorMessage: 'Expected deadline cannot be earlier than preferred start date.',
+    endLabel: 'requested completion',
   });
-  if (!dateCheck.valid) return { error: dateCheck.message };
-  if (dateCheck.startDate !== undefined) payload.preferredStartDate = dateCheck.startDate;
-  if (dateCheck.endDate !== undefined) payload.expectedDeadline = dateCheck.endDate;
+  if (!deadlineCheck.valid) return { error: deadlineCheck.message };
+
+  if (isCreate && (deadlineCheck.endDate === undefined || deadlineCheck.endDate === null)) {
+    return { error: 'Required completion date / deadline is required.' };
+  }
+
+  if (deadlineCheck.endDate !== undefined && deadlineCheck.endDate !== null) {
+    const newMs = new Date(deadlineCheck.endDate).getTime();
+    const prevMs = existingDoc?.expectedDeadline ? new Date(existingDoc.expectedDeadline).getTime() : null;
+    const isDeadlineChanged = isCreate || prevMs !== newMs;
+    if (isDeadlineChanged) {
+      const now = new Date();
+      const todayUtcStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      const dl = new Date(deadlineCheck.endDate);
+      const deadlineUtcStart = Date.UTC(dl.getUTCFullYear(), dl.getUTCMonth(), dl.getUTCDate());
+      if (deadlineUtcStart < todayUtcStart) {
+        return { error: 'Requested completion date cannot be in the past.' };
+      }
+    }
+    payload.expectedDeadline = deadlineCheck.endDate;
+  } else if (deadlineCheck.endDate === null) {
+    if (existingDoc?.expectedDeadline) {
+      return { error: 'Required completion date / deadline cannot be cleared.' };
+    }
+    payload.expectedDeadline = null;
+  }
 
   const attachmentsCheck = sanitizeAttachments(body.attachments);
   if (attachmentsCheck.error) return { error: attachmentsCheck.error };
@@ -253,8 +282,11 @@ export const createProjectRequest = async (req, res, next) => {
       return errorResponse(res, 'Could not resolve your client account. Please update your profile.', 400);
     }
 
+    const now = new Date();
     const created = await ProjectRequest.create({
       ...payload,
+      preferredStartDate: null,
+      submittedAt: now,
       clientId: clientRecord._id,
       userId: String(req.user.id),
       status: 'Pending',
@@ -690,17 +722,32 @@ const approveAndEnsureProject = async ({ requestDoc, adminUser, body = {} }) => 
       return { error: { status: 400, message: 'Project title is required.' } };
     }
 
-    const dateCheck = validateDateRange(
-      body.startDate !== undefined ? body.startDate : requestDoc.preferredStartDate,
-      body.endDate !== undefined ? body.endDate : requestDoc.expectedDeadline,
-      {
-        startLabel: 'start',
-        endLabel: 'end',
-        errorMessage: 'Target end date cannot be earlier than start date.',
-      }
-    );
+    const autoStartDate =
+      body.startDate !== undefined && body.startDate !== null && body.startDate !== ''
+        ? body.startDate
+        : requestDoc.preferredStartDate || now;
+    const hasExplicitEndDate = body.endDate !== undefined;
+    const rawEndDate = hasExplicitEndDate ? body.endDate : requestDoc.expectedDeadline;
+    const dateCheck = validateDateRange(autoStartDate, rawEndDate, {
+      startLabel: 'start',
+      endLabel: 'end',
+      errorMessage: 'Target end date cannot be earlier than start date.',
+    });
     if (!dateCheck.valid) {
-      return { error: { status: 400, message: dateCheck.message } };
+      // Allow same-day deadline when autoStartDate carries current time-of-day,
+      // and do not block admin approval if a pending request's requested deadline passed while waiting.
+      const parsedStart = new Date(autoStartDate);
+      const parsedEnd = rawEndDate ? new Date(rawEndDate) : null;
+      const startDay = Date.UTC(parsedStart.getUTCFullYear(), parsedStart.getUTCMonth(), parsedStart.getUTCDate());
+      const endDay =
+        parsedEnd && !Number.isNaN(parsedEnd.getTime())
+          ? Date.UTC(parsedEnd.getUTCFullYear(), parsedEnd.getUTCMonth(), parsedEnd.getUTCDate())
+          : null;
+      if (endDay === null || (hasExplicitEndDate && endDay < startDay)) {
+        return { error: { status: 400, message: dateCheck.message } };
+      }
+      dateCheck.startDate = parsedStart;
+      dateCheck.endDate = parsedEnd;
     }
 
     const budgetCheck = parseOptionalBudget(

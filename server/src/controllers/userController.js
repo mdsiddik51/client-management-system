@@ -131,6 +131,65 @@ export const getUser = async (req, res, next) => {
   }
 };
 
+// PATCH /api/users/:id  (ADMIN only — update employee/user profile details)
+export const updateUser = async (req, res, next) => {
+  try {
+    const col = getUserCollection();
+    const targetUser = await col.findOne(buildUserFilter(req.params.id));
+    if (!targetUser) return errorResponse(res, 'User not found', 404);
+
+    const allowed = ['name', 'jobTitle', 'department', 'phone'];
+    const updates = {};
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) {
+        updates[key] = typeof req.body[key] === 'string' ? req.body[key].trim() : req.body[key];
+      }
+    }
+
+    if (updates.name !== undefined && !updates.name) {
+      return errorResponse(res, 'Name cannot be empty', 400);
+    }
+
+    if (req.body.role !== undefined) {
+      const normalizedRole = String(req.body.role || '').toUpperCase();
+      if (!['ADMIN', 'EMPLOYEE', 'CLIENT'].includes(normalizedRole)) {
+        return errorResponse(res, 'Invalid role. Must be ADMIN, EMPLOYEE, or CLIENT', 400);
+      }
+      if (
+        (String(targetUser._id) === String(req.user.id) || String(targetUser.id) === String(req.user.id)) &&
+        normalizedRole !== String(targetUser.role || '').toUpperCase()
+      ) {
+        return errorResponse(res, 'You cannot change your own role', 400);
+      }
+      updates.role = normalizedRole;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return errorResponse(res, 'No valid fields provided for update', 400);
+    }
+
+    const result = await col.findOneAndUpdate(
+      buildUserFilter(req.params.id),
+      { $set: { ...updates, updatedAt: new Date() } },
+      { returnDocument: 'after', projection: { password: 0 } }
+    );
+    const updatedUser = sanitizeUser(result?.value || result);
+    if (!updatedUser) return errorResponse(res, 'User not found', 404);
+
+    await Activity.create({
+      type: 'user_updated',
+      userId: req.user.id,
+      targetId: updatedUser._id,
+      targetModel: 'User',
+      description: `Admin updated user ${updatedUser.name}`,
+    }).catch(() => {});
+
+    return successResponse(res, updatedUser, 'User updated');
+  } catch (err) {
+    next(err);
+  }
+};
+
 // PATCH /api/users/:id/role  (ADMIN only)
 export const updateUserRole = async (req, res, next) => {
   try {

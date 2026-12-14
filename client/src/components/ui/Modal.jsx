@@ -43,6 +43,8 @@ export function Modal({ isOpen, onClose, title, children, className, size = 'md'
             onClick={onClose}
           />
           <motion.div
+            role="dialog"
+            aria-modal="true"
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -58,6 +60,8 @@ export function Modal({ isOpen, onClose, title, children, className, size = 'md'
               <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[var(--border-light)]">
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>
                 <button
+                  type="button"
+                  aria-label="Close modal"
                   onClick={onClose}
                   className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors"
                 >

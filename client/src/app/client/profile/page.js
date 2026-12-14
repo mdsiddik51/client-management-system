@@ -35,10 +35,18 @@ export default function ClientProfilePage() {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
+    if (user) {
+      setName((prev) => prev || user.name || '');
+      setEmail((prev) => prev || user.email || '');
+      setAvatarUrl((prev) => prev || user.image || '');
+    }
+
+    let cancelled = false;
     async function loadClientData() {
       setLoading(true);
       // Fetch client record for this user
       const { data: res } = await api.get('/api/clients');
+      if (cancelled) return;
       const clientsList = res?.data || res || [];
       const myClient = clientsList[0]; // Client users get their own client record
 
@@ -49,15 +57,20 @@ export default function ClientProfilePage() {
         setPhone(myClient.phone || '');
         setCompany(myClient.company || '');
         setAvatarUrl(myClient.profileImage?.url || user?.image || '');
-      } else {
-        setName(user?.name || '');
-        setEmail(user?.email || '');
-        setAvatarUrl(user?.image || '');
+      } else if (user) {
+        setName(user.name || '');
+        setEmail(user.email || '');
+        setAvatarUrl(user.image || '');
       }
       setLoading(false);
     }
 
-    loadClientData();
+    if (user) {
+      loadClientData();
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const handleImageChange = async (e) => {
@@ -66,6 +79,10 @@ export default function ClientProfilePage() {
 
     if (!file.type.startsWith('image/')) {
       toastError('Invalid File', 'Please upload an image file (PNG, JPG, WebP).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toastError('File Too Large', 'Profile photo must be 5MB or smaller.');
       return;
     }
 
@@ -82,19 +99,34 @@ export default function ClientProfilePage() {
     }
 
     const uploadedUrl = uploadRes?.data?.url || uploadRes?.url;
-    setAvatarUrl(uploadedUrl);
+    if (!uploadedUrl) {
+      toastError('Upload Failed', 'Upload succeeded without returning an image URL.');
+      setUploading(false);
+      return;
+    }
 
     // Save to client record if exists
     if (clientId) {
-      await api.put(`/api/clients/${clientId}`, {
+      const { error: clientImgErr } = await api.put(`/api/clients/${clientId}`, {
         profileImage: { url: uploadedUrl, publicId: uploadRes?.data?.publicId },
       });
+      if (clientImgErr) {
+        toastError('Profile Update Failed', clientImgErr);
+        setUploading(false);
+        return;
+      }
     }
 
     // Save to user profile
-    await api.patch('/api/users/profile', { image: uploadedUrl });
-    await refetchSession?.();
+    const { error: userImgErr } = await api.patch('/api/users/profile', { image: uploadedUrl });
+    if (userImgErr) {
+      toastError('Profile Update Failed', userImgErr);
+      setUploading(false);
+      return;
+    }
 
+    setAvatarUrl(uploadedUrl);
+    await refetchSession?.();
     success('Avatar Updated', 'Profile photo uploaded successfully.');
     setUploading(false);
   };

@@ -24,7 +24,6 @@ const EMPTY_FORM = {
   goals: '',
   requiredFeatures: '',
   estimatedBudget: '',
-  preferredStartDate: '',
   expectedDeadline: '',
   additionalRequirements: '',
 };
@@ -36,6 +35,14 @@ const toDateInputValue = (val) => {
   } catch {
     return '';
   }
+};
+
+const getTodayInputValue = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 };
 
 export function ProjectRequestFormModal({
@@ -73,7 +80,6 @@ export function ProjectRequestFormModal({
           initialRequest.estimatedBudget !== null && initialRequest.estimatedBudget !== undefined
             ? String(initialRequest.estimatedBudget)
             : '',
-        preferredStartDate: toDateInputValue(initialRequest.preferredStartDate),
         expectedDeadline: toDateInputValue(initialRequest.expectedDeadline),
         additionalRequirements: initialRequest.additionalRequirements || '',
       });
@@ -123,12 +129,12 @@ export function ProjectRequestFormModal({
       }
     }
 
-    if (
-      formData.preferredStartDate &&
-      formData.expectedDeadline &&
-      new Date(formData.expectedDeadline) < new Date(formData.preferredStartDate)
-    ) {
-      errors.expectedDeadline = 'Expected deadline cannot be earlier than preferred start date.';
+    const todayStr = getTodayInputValue();
+    const origDeadline = initialRequest ? toDateInputValue(initialRequest.expectedDeadline) : '';
+    if (!formData.expectedDeadline) {
+      errors.expectedDeadline = 'Required completion date is required.';
+    } else if (formData.expectedDeadline < todayStr && (!isEditing || formData.expectedDeadline !== origDeadline)) {
+      errors.expectedDeadline = 'Required completion date cannot be in the past.';
     }
 
     setFieldErrors(errors);
@@ -199,7 +205,6 @@ export function ProjectRequestFormModal({
       goals: formData.goals.trim(),
       requiredFeatures: formData.requiredFeatures.trim(),
       estimatedBudget: formData.estimatedBudget === '' ? null : Number(formData.estimatedBudget),
-      preferredStartDate: formData.preferredStartDate || null,
       expectedDeadline: formData.expectedDeadline || null,
       additionalRequirements: formData.additionalRequirements.trim(),
       attachments,
@@ -333,7 +338,7 @@ export function ProjectRequestFormModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
             label="Estimated Budget (USD)"
             type="number"
@@ -345,17 +350,14 @@ export function ProjectRequestFormModal({
             error={fieldErrors.estimatedBudget}
           />
           <Input
-            label="Preferred Start Date"
+            label="Required Completion Date / Deadline *"
             type="date"
-            value={formData.preferredStartDate}
-            onChange={(e) => handleFieldChange('preferredStartDate', e.target.value)}
-          />
-          <Input
-            label="Expected Deadline"
-            type="date"
+            required
+            min={getTodayInputValue()}
             value={formData.expectedDeadline}
             onChange={(e) => handleFieldChange('expectedDeadline', e.target.value)}
             error={fieldErrors.expectedDeadline}
+            helper="Request submission date is recorded automatically. Project start date begins upon admin approval."
           />
         </div>
 

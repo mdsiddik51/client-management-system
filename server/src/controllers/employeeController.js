@@ -5,7 +5,7 @@ import Activity from '../models/Activity.js';
 import Notification from '../models/Notification.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { escapeRegex } from '../utils/regex.js';
-import { getProjectAssignedEmployeeIds } from '../utils/projectHelpers.js';
+import { getProjectAssignedEmployeeIds, notifyTaskStatusUpdate } from '../utils/projectHelpers.js';
 
 const getAssigneeObjectId = (userId) =>
   mongoose.Types.ObjectId.isValid(userId) ? new mongoose.Types.ObjectId(userId) : userId;
@@ -277,15 +277,12 @@ export const updateEmployeeTaskStatus = async (req, res, next) => {
       description: `Employee updated task status to ${status}`,
     }).catch(() => {});
 
-    if (task.assignedBy && String(task.assignedBy) !== String(req.user.id)) {
-      await Notification.create({
-        userId: String(task.assignedBy),
-        title: 'Task Status Updated',
-        message: `${req.user.name || 'An employee'} updated "${task.title}" to ${status}.`,
-        type: status === 'Done' ? 'success' : 'info',
-        link: '/admin/tasks',
-      }).catch(() => {});
-    }
+    await notifyTaskStatusUpdate({
+      task: populated,
+      project: populated.project,
+      actorUser: req.user,
+      newStatus: status,
+    });
 
     return successResponse(res, populated, 'Task status updated');
   } catch (err) {
